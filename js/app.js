@@ -12,7 +12,7 @@ import { play, cutscene } from './talk.js';
 import { avatar, scene, paint as bgArt } from './art.js';
 import { drawMap } from './map2d.js';
 import { WORLD, stageOf, bgOf } from '../stages/index.js';
-import { studentFuel, dayInfo, capOf, avgProblem, groupsFor } from './calc.js';
+import { studentFuel, dayInfo, capOf, avgProblem, groupsFor, roleOf, chapterOf } from './calc.js';
 
 const A = {
   cfg: undefined, pub: null, quests: {}, done: {}, me: undefined, vote: null, letter: null, fb: null, legacy: {}, hist: {}, boards: {}, meta: {},
@@ -110,7 +110,8 @@ const ready = () => ['cfg', 'me', 'quests', 'done', 'boards', 'meta'].every((k) 
 
 /* ================= 계산 도우미 ================= */
 const info = () => (A.cfg ? dayInfo(A.cfg, A.meta, HUB.today(), HUB.CC) : { list: [], idx: 0, live: false, over: false });
-const dayDef = () => { const d = ((A.stage || {}).test || {}).days || [], i = info().idx; return d[Math.min(d.length, Math.max(1, i)) - 1] || null; };
+const R = (k) => roleOf(A.stage, k);      // 스테이지마다 다른 이름(종지기·촌장·모둠 퀘스트…)
+const dayDef = () => { const d = ((A.stage || {}).test || {}).days || [], i = info().idx; return d[Math.min(d.length, chapterOf(i, (A.cfg || {}).days)) - 1] || null; };      // 오늘이 몇 '장'인가
 /** 퀘스트 정의: 스테이지 파일 + 선생님이 더한 것(lantern/quests 에만 있음) */
 function qdef(qid) {
   const s = (A.stage || {}).quests || {}, d = A.quests[qid];
@@ -146,7 +147,7 @@ function areaOpen(id) {
 }
 const foundN = (q) => (q.finds || []).filter((f) => seen(f)).length;
 /** 우리 모둠이 석등을 얼마나 세웠나 [한 사람, 모둠 인원] — 교사 기기가 pub.grp 에 올린다. 아직 없으면 내 것만 */
-function myGroup() { const g = A.gid && ((A.pub || {}).grp || {})[A.gid]; return g ? [Number(g[0]) || 0, Math.max(1, Number(g[1]) || 1)] : [isDone(qdef('a3_ruin') || { id: '-' }) ? 1 : 0, 1]; }
+function myGroup() { const g = A.gid && ((A.pub || {}).grp || {})[A.gid]; return g ? [Number(g[0]) || 0, Math.max(1, Number(g[1]) || 1)] : [isDone(qdef(R('group')) || { id: '-' }) ? 1 : 0, 1]; }
 async function travel(id) {
   if (!areaOpen(id) || A.area === id) return;
   A.area = id; A.near = null; if (A.V) { A.V.dispose(); A.V = null; }
@@ -300,7 +301,7 @@ function paint() {
 function npcMarks() {
   const m = {}, inf = info(), f = myFuel();
   openQuests().forEach((q) => { if (isDone(q)) return; if (q.type === 'errand' && seen(q.s1) && !seen(q.s2)) m[q.via] = 'todo'; else m[q.npc] = 'todo'; });
-  if (inf.live && f.duty < f.cap.duty) m.hanul = 'todo';
+  if (inf.live && f.duty < f.cap.duty) m[R('duty')] = 'todo';
   return m;
 }
 function paintNear() {
@@ -317,7 +318,7 @@ function paintList(marks, g, d, inf) {
   html += '<p class="l-sub">' + (A.cfg.lit ? '등불이 다시 켜졌어요.' : inf.live ? '만나고 싶은 사람을 눌러요.' : inf.idx === 0 ? dayLabel(A.cfg.start) + '에 시작해요.' : '오늘은 쉬는 날이에요. 둘러볼 수 있어요.') + '</p><div class="p-list">';
   const ar = A.area, town = ar === 'town', lay = town ? st.layout || {} : (areas()[ar] || {}).layout || {};
   if (town) html += row('lantern', '🏮', '광장 등불', '불씨 ' + g.total + ' / ' + g.target, false);
-  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if ((!n.pos && !n.on) || (n.area || 'town') !== ar) return; html += row(k, avatar(k, { sleep: k === 'dasom' && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
+  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if ((!n.pos && !n.on) || (n.area || 'town') !== ar) return; html += row(k, avatar(k, { sleep: k === R('elder') && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
   // 간단 보기에서는 걸어 다니는 대신 목록에서 고른다: 두루마리는 한 번에 하나씩 '살펴보기', 석등·나가는 길은 줄마다
   { const left = (lay.finds || []).filter((f) => !seen(f.id)); if (left.length) html += row('find:' + left[0].id, '📜', '주변 살펴보기', '반짝이는 것이 ' + left.length + '개 보여요', true); }
   (lay.spots || []).forEach((sp) => { html += row('spot:' + sp.id, '🗿', sp.id + '번 석등', '꺼진 석등', false); });
@@ -355,7 +356,7 @@ async function storyBeats() {
       SFX.bell(); await cutscene(withBg([{ art: 'village', o: { p: 0.3 }, t: '불씨가 한 줄로 광장에 모였어요.' }, { art: 'village', o: { p: 1 }, t: st.name + '의 등불이\n다시 켜졌어요!', last: '할머니 만나기' }]), vars());
       await say(st.finale.granny); await markSeen('lit'); paint();
     }
-    if (A.cfg.voteRes && !seen('vres')) { const o = (st.quests.d5_vote || {}).opts || {}, w = o[A.cfg.voteRes]; if (w) toast(w[0] + ' ' + w[1] + '이 열렸어요! 지도를 봐요.', 4200); await markSeen('vres'); }
+    if (A.cfg.voteRes && !seen('vres')) { const o = (st.quests[R('vote')] || {}).opts || {}, w = o[A.cfg.voteRes]; if (w) toast(w[0] + ' ' + w[1] + '이 열렸어요! 지도를 봐요.', 4200); await markSeen('vres'); }
   } finally { beating = false; }
 }
 async function say(lines, opt) { A.talking = true; paintNear(); try { await play(lines, A.stage, vars(), opt); } finally { A.talking = false; paintNear(); } }
@@ -367,16 +368,16 @@ async function onTalk(key) {
   if (key === 'lantern') { await say(st.lantern); return gaugeSheet(); }
   if (key.startsWith('to:')) { const id = key.slice(3); if (areaOpen(id)) return travel(id); return say(id === 'hill' ? st.closedHill : st.closed); }
   if (key.startsWith('find:')) return pickFind(key.slice(5));
-  if (key.startsWith('spot:')) { const q = qdef('a3_ruin'); return q ? runQuest(q, { spot: key.slice(5) }) : null; }
+  if (key.startsWith('spot:')) { const q = qdef(R('group')); return q ? runQuest(q, { spot: key.slice(5) }) : null; }
   { const e = openQuests().find((q) => q.type === 'errand' && q.via === key && !isDone(q));      // 심부름: 받는 사람
     if (e) { if (!seen(e.s1)) return say([{ who: key, t: '나에게 볼일이 있다고?\n아직 받은 것이 없는걸.' }]); if (!seen(e.s2)) { await say(e.talkVia); await markSeen(e.s2); toast('✉️ 편지를 전했어요. ' + st.npcs[e.npc].name + '에게 돌아가요.', 3800); SFX.ember(); return paint(); } return say([{ who: key, t: '답장은 ' + st.npcs[e.npc].name + '에게 적어 다오.' }]); } }
   if (key === 'gate') {
     if (A.cfg.gateOpen) return diaryShow(false);
     return say((A.pub || {}).gateDate ? st.gate.ready : st.gate.wait, null);
   }
-  if (key === 'dasom') return say(A.cfg.lit ? st.finale.awake : st.sleeping, { sleep: !A.cfg.lit });
+  if (key === R('elder') && st.sleeping) return say(A.cfg.lit ? st.finale.awake : st.sleeping, { sleep: !A.cfg.lit });
   const mine = openQuests().filter((q) => q.npc === key), todo = mine.filter((q) => !isDone(q));
-  const duty = key === 'hanul' ? qdef('duty') : null;
+  const duty = key === R('duty') ? qdef('duty') : null;
   if (todo.length === 1 && !duty) return runQuest(todo[0]);
   if (!todo.length && !duty) {
     const last = mine[mine.length - 1];
@@ -410,7 +411,7 @@ async function runQuest(q, ctx) {
 }
 /** 두루마리 줍기 (냇가 나루): 주운 것은 lantern/me/seen 에 적는다 */
 async function pickFind(id) {
-  if (seen(id)) return; const q = openQuests().find((x) => (x.finds || []).indexOf(id) >= 0) || qdef('a1_find');
+  if (seen(id)) return; const q = openQuests().find((x) => (x.finds || []).indexOf(id) >= 0);
   await markSeen(id); SFX.ember(); paint();
   const n = q ? foundN(q) : 0, all = q ? q.finds.length : 0, npc = q ? (A.stage.npcs[q.npc] || {}).name : '';
   sheet('<h2 class="sh-title">📜 쪽지를 찾았어요' + (all ? ' (' + n + ' / ' + all + ')' : '') + '</h2><p class="note-box">' + esc((A.stage.notes || {})[id] || '') + '</p>' + (all && n >= all ? '<p class="f-note">다 모았어요! ' + esc(npc) + '에게 가져가요.</p>' : '') + '<button class="btn primary wide" data-close>챙겼어요</button>');

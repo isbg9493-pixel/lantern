@@ -10,7 +10,7 @@
 import { HUB, initHub, teacherLogin } from './hub.js';
 import { $, esc, nl2br, toast, sheet, ask, input, SFX, dayLabel, FUEL, store } from './ui.js';
 import { S, startSync, loaded, today, activeStudents, nextSchool, startStage, setCfg, finishStage, ceremony } from './sync.js';
-import { defaultTarget, voteTally, capSum } from './calc.js';
+import { defaultTarget, voteTally, capSum, roleOf } from './calc.js';
 import { WORLD } from '../stages/index.js';
 
 const el = $('app'); let pickDay = '', tab = store.get('ttab', 'today');
@@ -84,10 +84,10 @@ function questCard() {
   const st = S.stage, inf = today(), n = activeStudents().length, ar = (q) => ((st.quests || {})[q] || {}).area || '', ids = Object.keys(S.quests).sort((a, b) => ((ar(a) ? 1 : 0) - (ar(b) ? 1 : 0)) || (S.quests[a].day - S.quests[b].day) || ((S.quests[a].order || 0) - (S.quests[b].order || 0)));
   const cnt = (q) => activeStudents().filter((s) => { const d = (S.done[s] || {})[q]; return d && !d.back; }).length;
   const rows = ids.map((q) => { const x = S.quests[q], def = (st.quests || {})[q], npc = (st.npcs[x.npc] || {}).name || '', k = FUEL[x.kind] || ['🗳️', '함께'];
-    const c = x.kind === 'none' ? (q === 'd5_vote' ? Object.keys(S.vote).length : Object.keys(S.fb).length) : cnt(q);
+    const c = x.kind === 'none' ? (q === roleOf(st, 'vote') ? Object.keys(S.vote).length : Object.keys(S.fb).length) : cnt(q);
     return '<div class="q-row' + (x.on ? '' : ' off') + '"><span class="chip">' + (def && def.area ? '📍 ' + esc(((st.areas || {})[def.area] || {}).name || '장소') : x.day + '일째') + '</span><div class="grow"><b>' + esc(x.title) + '</b><br><small class="muted">' + esc(npc) + ' · ' + k[0] + ' ' + k[1] + (def ? '' : ' · 선생님이 더함') + '</small></div><b>' + c + ' / ' + n + '</b>' +
       (x.kind === 'none' ? '' : '<button class="btn ghost sm" data-ans="' + q + '">글 보기</button>') + '<button class="btn ghost sm" data-tog="' + q + '">' + (x.on ? '끄기' : '켜기') + '</button>' + (def ? '' : '<button class="btn ghost sm" data-del="' + q + '">지우기</button>') + '</div>'; }).join('');
-  const npcOpt = Object.keys(st.npcs).filter((k) => k !== 'dasom').map((k) => '<option value="' + k + '">' + esc(st.npcs[k].name) + '</option>').join('');
+  const npcOpt = Object.keys(st.npcs).filter((k) => k !== roleOf(st, 'elder')).map((k) => '<option value="' + k + '">' + esc(st.npcs[k].name) + '</option>').join('');
   return '<div class="card"><h2>📜 퀘스트 <small>완수한 학생 수 · 승인 절차는 없고, 장난 글만 돌려보내면 돼요</small></h2>' + rows + '</div>' +
     '<div class="card"><h2>＋ 수업 활동을 퀘스트로 더하기</h2><p class="muted small">예: "수학 익힘 42쪽 끝내기", "모둠 발표 준비하기". 학생이 [했어요]를 누르거나 한 줄을 쓰면 불씨가 생겨요.</p>' +
     '<div class="form-row" style="margin-top:10px"><label style="flex:1;min-width:220px">이름<input id="nqT" maxlength="24" placeholder="수학 익힘 42쪽 끝내기"></label><label>부탁하는 사람<select id="nqN">' + npcOpt + '</select></label><label>불씨<select id="nqK"><option value="wis">📘 지혜</option><option value="heart">💛 마음</option></select></label>' +

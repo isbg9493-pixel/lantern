@@ -214,13 +214,16 @@ export function webglOK() {
   try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; }
 }
 
+const RENDS = new WeakMap();
 export function createVillage(canvas, stage, opt) {
   opt = opt || {};
   // 구역: 'town'(거점 마을 — 스테이지 파일의 places·layout) 또는 stage.areas[이름]. 마을 사람은 npcs 의 area 로 가른다
   const AREA = opt.area || 'town', DEF = AREA === 'town' ? stage : Object.assign({ places: {}, layout: {} }, (stage.areas || {})[AREA]);
   const L = DEF.layout || {}, R = rnd(20261225 + AREA.length * 7 + AREA.charCodeAt(0));
+  const ELDER = (stage.roles || {}).elder || 'dasom';      // 등불이 켜질 때까지 잠들어 있는 사람
   const TR = L.terrain || 'town', CENTER = TR === 'town';      // 광장·화톳불·큰 등불은 거점 마을에만
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // 그리개는 캔버스마다 하나만 만들어 계속 쓴다 — 장소를 옮길 때마다 새로 만들면 몇 번 뒤에 3D 가 안 뜨는 기기가 있다
+  const renderer = RENDS.get(canvas) || new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); RENDS.set(canvas, renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x2a2a55, 24, 80);
   const cam = new THREE.PerspectiveCamera(52, 1, 0.1, 420);
@@ -507,7 +510,7 @@ export function createVillage(canvas, stage, opt) {
     npcs[k] = { c, mark, tag, x, z, y, sx, sz };
   });
   const sleepZ = textSprite('z Z', { h: 0.5, bg: 'rgba(0,0,0,0)', fg: '#cfd8ff' });      // 촌장 할머니는 처음에 잠들어 있다
-  if (npcs.dasom) { sleepZ.position.set(npcs.dasom.x + 0.6, npcs.dasom.y + 3.1, npcs.dasom.z); scene.add(sleepZ); }
+  if (npcs[ELDER]) { sleepZ.position.set(npcs[ELDER].x + 0.6, npcs[ELDER].y + 3.1, npcs[ELDER].z); scene.add(sleepZ); }
 
   // 아롱 (불씨 정령) — 길잡이 어깨 위를 따라다닌다
   const aron = new THREE.Group(); aron.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a })));
@@ -535,7 +538,7 @@ export function createVillage(canvas, stage, opt) {
     if (gateG) gateG.visible = !!st.gate;
     Object.keys(exitsV).forEach((k) => { const e = exitsV[k], on = !!(st.exits || {})[k]; e.open.visible = e.glow.visible = on; e.shut.visible = e.fog.visible = !on; });
     Object.keys(findsV).forEach((k) => { findsV[k].g.visible = !(st.found || {})[k]; });
-    if (npcs.dasom) { const c = npcs.dasom.c; c.eyes.visible = !!st.lit; c.sleep.visible = !st.lit; sleepZ.visible = !st.lit; }
+    if (npcs[ELDER]) { const c = npcs[ELDER].c; c.eyes.visible = !!st.lit; c.sleep.visible = !st.lit; sleepZ.visible = !st.lit; }
   }
   setState({});
   const SKY = { top: [C(0x151c44), C(0x3c4f9a)], mid: [C(0x4b3876), C(0xb98bb8)], hor: [C(0xc9704f), C(0xffc98f)] }, tmp = C(0), tmp2 = C(0);
@@ -730,7 +733,7 @@ export function createVillage(canvas, stage, opt) {
       // 장소를 옮길 때마다 새로 짓는다 → 땅 그림(2048²)·덩어리 모양을 꼭 비운다(안 비우면 몇 번 옮긴 뒤 3D 가 안 뜬다)
       const tex = new Set(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { if (m.map) tex.add(m.map); if (m.gradientMap && m.gradientMap !== toonGrad()) tex.add(m.gradientMap); m.dispose(); }); });
       tex.forEach((t) => t.dispose()); renderer.renderLists.dispose();
-      V.stop(); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); renderer.dispose(); }
+      V.stop(); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); renderer.info.reset(); }
   };
   return V;
 }

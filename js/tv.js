@@ -11,7 +11,7 @@ import { $, esc, h, toast, sheet, ask, SFX, countUp, dayLabel, FUEL } from './ui
 import { play, cutscene } from './talk.js';
 import { paint as bgArt } from './art.js';
 import { S, startSync, loaded, today, ceremony, setCfg } from './sync.js';
-import { voteTally } from './calc.js';
+import { voteTally, roleOf, chapterOf } from './calc.js';
 import { bgOf } from '../stages/index.js';
 
 let V = null, busy = false, artKey = '';
@@ -47,7 +47,7 @@ function paint() {
   if (!c || !st) { $('tvTitle').innerHTML = '<b>🏮 열두 등불</b><span>아직 시작하지 않았어요. 교사 화면에서 시작해 주세요.</span>'; $('tvPanel').hidden = true; return; }
   ensure3D();
   const inf = today(), r = S.res || { total: 0, kind: {}, days: {} }, tg = Number(c.target) || 1, p = c.lit ? 1 : Math.min(1, r.total / tg);
-  const d = (st.test.days || [])[Math.min(st.test.days.length, Math.max(1, inf.idx)) - 1];
+  const d = (st.test.days || [])[Math.min(st.test.days.length, chapterOf(inf.idx, (S.cfg || {}).days)) - 1];
   $('tvTitle').innerHTML = '<b>🏮 ' + esc(st.name) + (inf.idx ? ' · ' + inf.idx + '일째' : '') + '</b><span>' + (c.lit ? '등불이 다시 켜졌어요' : inf.idx === 0 ? dayLabel(c.start) + '에 시작해요' : d ? esc(d.title) : '') + '</span>';
   $('tvPanel').hidden = false;
   countUp($('tvTotal'), r.total, 1200); $('tvTarget').textContent = '/ ' + tg; $('tvPct').textContent = Math.floor(Math.min(1, r.total / tg) * 100) + '%';
@@ -72,7 +72,7 @@ async function morning() {
       await over('<h2>' + dayLabel(prev) + ' 우리가 모은 불씨</h2><div class="over-nums">' + ['duty', 'wis', 'heart', 'team'].map((k) => '<div>' + FUEL[k][0] + ' ' + FUEL[k][1] + '<b data-n="' + x[k] + '">0</b></div>').join('') + '</div><div class="over-big" data-n="' + x.sum + '">0</div><p>' +
         (groups ? '🤝 모둠 ' + groups + '곳이 모두 함께 해냈어요.' : '🤝 오늘은 모둠 모두가 함께 해내 볼까요?') + (x.gate ? '\n🚪 모두의 손자국이 찼어요!' : '') + '</p>', true);
     }
-    const d = (st.test.days || [])[Math.min(st.test.days.length, Math.max(1, inf.idx)) - 1];
+    const d = (st.test.days || [])[Math.min(st.test.days.length, chapterOf(inf.idx, (S.cfg || {}).days)) - 1];
     if (d && inf.live) await play([{ who: 'aron', t: inf.idx + '일째, ' + d.title + '.' }].concat(d.scene), st, { n: (r || {}).n || 0 });
   } finally { busy = false; }
 }
@@ -109,7 +109,7 @@ async function light() {
 async function voteResult() {
   if (busy) return; busy = true;
   try {
-    const t = voteTally(S.vote), o = S.stage.quests.d5_vote.opts; let win = t.a === t.b ? '' : t.a > t.b ? 'a' : 'b';
+    const t = voteTally(S.vote), o = S.stage.quests[roleOf(S.stage, 'vote')].opts; let win = t.a === t.b ? '' : t.a > t.b ? 'a' : 'b';
     if (!win) win = await new Promise((res) => { const s = sheet('<h2 class="sh-title">표가 같아요 (' + t.a + ' : ' + t.b + ')</h2><p class="sh-sub">반에서 정한 방법(가위바위보 등)으로 한 길을 골라 주세요.</p><div class="row"><button class="btn primary" data-w="a">' + o.a[0] + ' ' + o.a[1] + '</button><button class="btn primary" data-w="b">' + o.b[0] + ' ' + o.b[1] + '</button></div>', { lock: true, cls: 'small' }); s.el.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { s.close(); res(b.dataset.w); })); });
     await setCfg({ voteRes: win, vote: false });
     await over('<h2>우리가 고른 길</h2><div class="vres">' + ['a', 'b'].map((k) => '<div class="' + (k === win ? 'win' : '') + '"><i>' + o[k][0] + '</i>' + esc(o[k][1]) + '<b data-n="' + t[k] + '">0</b></div>').join('') + '</div><p>' + o[win][0] + ' ' + o[win][1] + '이 열렸어요. 다음 길잡이들이 이 길로 떠나요.</p>', true);

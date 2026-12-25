@@ -8,7 +8,7 @@
  * 진행 표시(문 열기·점등·투표 결과)는 lantern/cfg 에 둔다 — pub 은 이 파일이 통째로 다시 쓰기 때문.
  */
 import { HUB } from './hub.js';
-import { compute, pubOf, samePub, pillarTally, voteTally, defaultTarget, dayInfo, ymd, groupsFor } from './calc.js';
+import { compute, pubOf, samePub, pillarTally, voteTally, defaultTarget, dayInfo, ymd, groupsFor, roleOf, dayOfChapter } from './calc.js';
 import { stageOf } from '../stages/index.js';
 
 export const S = { cfg: null, meta: {}, roster: {}, months: {}, quests: {}, boards: {}, checks: {}, days: {}, skip: {}, att: {}, done: {}, vote: {}, letter: {}, fb: {}, legacy: {}, pub: null, res: null, stage: null, got: {}, denied: false };
@@ -34,9 +34,9 @@ async function run() {
   if (!loaded()) { if (cb) cb(S); return; }
   if (S.cfg && S.cfg.start && !S.denied) {
     S.res = compute({ CC: HUB.CC, cfg: S.cfg, meta: S.meta, roster: S.roster, months: S.months, quests: S.quests, boards: S.boards, checks: S.checks, days: S.days, skip: S.skip, att: S.att, done: S.done, today: HUB.today() });
-    const extra = { pillars: pillarTally(S.done, 'd2_pillar'), letters: Object.keys(S.letter).length };
+    const extra = { pillars: pillarTally(S.done, roleOf(S.stage, 'pillar')), letters: Object.keys(S.letter).length };
     { // 옛 등불지기 터: 모둠마다 [석등을 맡은 사람 수, 모둠 인원] — 누가 했는지는 올리지 않는다
-      const g = groupsFor(S.months, HUB.today()), grp = {}; Object.keys(g).forEach((gid) => { const ms = Object.keys((g[gid] || {}).members || {}).filter((sid) => S.roster[sid] && S.roster[sid].active !== false); if (ms.length) grp[gid] = [ms.filter((sid) => { const d = (S.done[sid] || {}).a3_ruin; return d && !d.back; }).length, ms.length]; });
+      const g = groupsFor(S.months, HUB.today()), grp = {}; Object.keys(g).forEach((gid) => { const ms = Object.keys((g[gid] || {}).members || {}).filter((sid) => S.roster[sid] && S.roster[sid].active !== false); if (ms.length) grp[gid] = [ms.filter((sid) => { const d = (S.done[sid] || {})[roleOf(S.stage, 'group')]; return d && !d.back; }).length, ms.length]; });
       if (Object.keys(grp).length) extra.grp = grp; }
     if (S.cfg.voteRes) extra.vote = voteTally(S.vote);
     const next = pubOf(S.res, S.cfg, extra);
@@ -56,16 +56,16 @@ export function nextSchool(from) {
   return d;
 }
 /** 스테이지의 기본 퀘스트 → lantern/quests 에 넣을 모양 (규칙이 '켜진 퀘스트만 완수 가능'을 확인하려고 DB 에 둔다) */
-export function seedQuests(stage) {
+export function seedQuests(stage, days) {
   const o = {};
-  Object.keys(stage.quests).forEach((qid, i) => { const q = stage.quests[qid]; if (q.kind === 'duty') return; o[qid] = { day: q.day, npc: q.npc, kind: q.kind, title: q.title, on: true, order: i }; if (q.area) o[qid].need = ((stage.areas || {})[q.area] || {}).need || 0; });      // need: 그 장소 길이 열리는 등불 비율(데모의 가짜 친구들이 본다)
+  Object.keys(stage.quests).forEach((qid, i) => { const q = stage.quests[qid]; if (q.kind === 'duty') return; o[qid] = { day: dayOfChapter(q.day, days), npc: q.npc, kind: q.kind, title: q.title, on: true, order: i }; if (q.area) o[qid].need = ((stage.areas || {})[q.area] || {}).need || 0; });      // need: 그 장소 길이 열리는 등불 비율(데모의 가짜 친구들이 본다)
   return o;
 }
 /** 테스트 시작: 설정·퀘스트를 쓰고 지난 기록을 비운다(물려받은 편지 legacy 와 지난 이야기 hist 는 남긴다) */
 export async function startStage({ stageId, start, days, target }) {
   const stage = stageOf(stageId), n = activeStudents().length;
-  const cfg = { season: 'S' + start.slice(0, 4), stage: stageId, mode: 'test', start, days, ext: 0, target: target || defaultTarget(n, days), cap: { duty: 3, wis: 2, heart: 1 }, gateDay: Math.min(4, days), open: true, vote: true, at: HUB.now() };
-  await HUB.update({ 'lantern/cfg': cfg, 'lantern/quests': seedQuests(stage), 'lantern/done': null, 'lantern/vote': null, 'lantern/letter': null, 'lantern/fb': null, 'lantern/pub': null, 'lantern/me': null });
+  const cfg = { season: 'S' + start.slice(0, 4), stage: stageId, mode: 'test', start, days, ext: 0, target: target || defaultTarget(n, days), cap: { duty: 3, wis: 2, heart: 1 }, gateDay: dayOfChapter(4, days), open: true, vote: true, at: HUB.now() };
+  await HUB.update({ 'lantern/cfg': cfg, 'lantern/quests': seedQuests(stage, days), 'lantern/done': null, 'lantern/vote': null, 'lantern/letter': null, 'lantern/fb': null, 'lantern/pub': null, 'lantern/me': null });
 }
 export const setCfg = (o) => { const u = {}; Object.keys(o).forEach((k) => { u['lantern/cfg/' + k] = o[k]; }); return HUB.update(u); };
 /** 오늘이 몇 번째 날인지 */

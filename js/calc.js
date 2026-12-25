@@ -122,6 +122,13 @@ export function compute(ctx) {
 }
 
 /** 학생에게 내보낼 요약(lantern/pub) — 이름·개인 기록이 들어가지 않는다 */
+/** 이야기는 다섯 '장'으로 흐른다. 기간(days)이 5일이면 하루에 한 장, 20일이면 나흘에 한 장 — 장 ↔ 날 바꾸기 */
+export const CHAPTERS = 5;
+export const chapterOf = (idx, days) => Math.max(1, Math.min(CHAPTERS, Math.floor(((Math.max(1, idx) - 1) * CHAPTERS) / Math.max(CHAPTERS, Number(days) || CHAPTERS)) + 1));
+export const dayOfChapter = (c, days) => 1 + Math.floor(((Math.max(1, c) - 1) * Math.max(CHAPTERS, Number(days) || CHAPTERS)) / CHAPTERS);
+/** 스테이지마다 다른 이름(종지기·촌장·모둠 퀘스트·투표·기둥 퀘스트)을 한곳에서 찾는다: stage.roles, 없으면 시작 마을 것 */
+export const roleOf = (stage, k) => ((stage || {}).roles || {})[k] || { duty: 'hanul', elder: 'dasom', group: 'a3_ruin', vote: 'd5_vote', pillar: 'd2_pillar' }[k];
+
 export function pubOf(res, cfg, extra) {
   const days = {};
   Object.keys(res.days).forEach((d) => { const x = res.days[d]; days[d] = { sum: x.sum, duty: x.duty, wis: x.wis, heart: x.heart, team: x.team, present: x.present, grp: Object.keys(x.grp).length ? x.grp : null, gate: x.gate || null }; });

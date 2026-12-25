@@ -74,6 +74,8 @@ with sync_playwright() as p:
             ok('편지를 받는다', s.evaluate('!!__A.me.seen.er1')); closeall(s)
             s.evaluate('__A.hook.travel("pass")'); s.wait_for_timeout(3500); shot(s, '44-pass')
             ok('고갯길 맨 위까지 걸어 올라가 편지를 전한다', walk(s, 'sol', '.talk')); talk_through(s); s.wait_for_timeout(600); shot(s, '45-pass-top')
+            if not s.evaluate('!!__A.me.seen.er2'):      # 등불 단계 장면이 먼저 끼어들었으면 한 번 더 말을 건다
+                print('     (끼어든 장면이 있어 다시 말 걸기)'); s.wait_for_timeout(800); talk_through(s); s.evaluate('__A.hook.talk("sol")'); s.wait_for_timeout(900); talk_through(s); s.wait_for_timeout(700)
             ok('전했다고 기억', s.evaluate('!!__A.me.seen.er2'))
             s.evaluate('__A.hook.travel("town")'); s.wait_for_timeout(3000)
             s.evaluate('__A.hook.run("a2_errand")'); s.wait_for_timeout(500); talk_through(s); s.wait_for_timeout(500)
@@ -91,6 +93,49 @@ with sync_playwright() as p:
             s.evaluate('__A.hook.travel("town")'); s.wait_for_timeout(2500)
 
 
+    if os.environ.get('ACT2'):      # 액트 2(새싹 숲)만 빨리 보기: 숲 마을·건너편 사람·다리·장소 4곳이 뜨고 퀘스트 창이 열리는지
+        d = page('demo.html?demo=1&as=t&stage=s02'); d.click('#dReset'); d.wait_for_timeout(900); d.click('#dStart'); d.wait_for_timeout(900)
+        s = page('index.html?demo=1&as=s03'); s.wait_for_timeout(1500); s.locator('.ch-btn').nth(4).click(); s.click('#chOk'); s.wait_for_timeout(900)
+        shot(s, '60-act2-opening'); ok('액트 2 오프닝', s.locator('.cut').count() == 1)
+        for _ in range(4): s.click('.cut-next'); s.wait_for_timeout(350)
+        s.wait_for_timeout(900); shot(s, '61-act2-map'); ok('지도에서 새싹 숲이 열려 있다', s.locator('.mnode.can').count() == 1 and '새싹 숲' in s.locator('.mnode.can').inner_text())
+        s.locator('.mnode.can').click(); s.wait_for_timeout(3500)
+        for _ in range(12):
+            talk_through(s); s.wait_for_timeout(300)
+        ok('숲 마을 3D 가 뜬다', s.evaluate('!!__A.V && __A.cfg.stage == "s02"')); shot(s, '62-act2-town')
+        s.click('#btnTodo'); s.wait_for_timeout(400); ok('1장 할 일: 불씨 당번 + 나의 다른 점', s.locator('.q-card').count() == 2); shot(s, '63-act2-todo'); s.keyboard.press('Escape'); s.wait_for_timeout(500)
+        def walk2(key, sel):
+            s.evaluate('k=>__A.V.goTo(k)', key)
+            for _ in range(200):
+                s.wait_for_timeout(400)
+                if s.locator(sel).count(): return True
+            return False
+        ok('토리(불씨 당번)에게 걸어가 말 걸기', walk2('tori', '.talk, .sheet')); talk_through(s); s.wait_for_timeout(500); shot(s, '64-act2-duty')
+        s.keyboard.press('Escape'); s.wait_for_timeout(500)
+        ok('냇물 건너편 할머니에게 다리 머리에서 말 걸기', walk2('ppul', '.talk')); shot(s, '65-act2-far'); talk_through(s); s.wait_for_timeout(400)
+        ok('다리는 아직 끊어져 있다', s.evaluate('!__A.me.seen.brg'))
+        s.evaluate('__A.V.put(-5.2, 6.2); __A.V.walkTo(8, 6.2)'); s.wait_for_timeout(6000); ok('끊어진 다리는 못 건넌다', s.evaluate('__A.V.info().P.x') < 0)
+        d.evaluate('(async()=>{const {setCfg}=await import("./js/sync.js");await setCfg({lit:Date.now(),gateOpen:Date.now()})})()'); s.wait_for_timeout(2500)
+        for _ in range(40):
+            if not s.evaluate('__A.talking') and not s.locator('.cut, .sheet-back, .talk').count(): break
+            talk_through(s)
+            if s.locator('.cut-next').count(): s.click('.cut-next')
+            elif s.locator('.sheet [data-close]').count() and s.locator('.sheet [data-close]').last.is_visible(): s.locator('.sheet [data-close]').last.click()
+            s.wait_for_timeout(450)
+        s.evaluate('__A.V.put(-5.2, 6.2); __A.V.walkTo(8, 6.2)'); s.wait_for_timeout(18000); ok('점등 뒤에는 다리를 건넌다', s.evaluate('__A.V.info().P.x') > 2); shot(s, '66-act2-bridge')
+        for a in ('sprout', 'windy', 'upper', 'root'):
+            s.evaluate('k=>__A.hook.travel(k)', a); s.wait_for_timeout(3800); ok('장소 %s 3D' % a, s.evaluate('__A.area') == a and s.evaluate('!!__A.V')); shot(s, '67-act2-' + a)
+            if a == 'sprout':
+                s.evaluate('__A.hook.talk("find:sd1")'); s.wait_for_timeout(700); ok('씨앗을 찾으면 쪽지', '씨앗' in s.locator('.sheet').last.inner_text()); shot(s, '68-act2-seed'); s.locator('.sheet [data-close]').last.click(); s.wait_for_timeout(500)
+            if a == 'upper':
+                s.evaluate('__A.hook.talk("spot:2")'); s.wait_for_timeout(600); talk_through(s); s.wait_for_timeout(500); ok('다리 등 맡기 창', '다리 등' in s.locator('.sheet').last.inner_text()); shot(s, '69-act2-lamp')
+                s.fill('#fT', '네 생각은 어때? 하고 물어봐 줬을 때'); s.click('#fOk'); s.wait_for_timeout(1200); ok('모둠 퀘스트 완수', s.evaluate('!!__A.done.a3_lamp'))
+                for _ in range(6):
+                    talk_through(s)
+                    if s.locator('.sheet [data-close]').count() and s.locator('.sheet [data-close]').last.is_visible(): s.locator('.sheet [data-close]').last.click()
+                    s.wait_for_timeout(400)
+        t = page('teacher.html?demo=1&as=t'); t.wait_for_timeout(1500); ok('교사 화면이 액트 2 로 열린다', '새싹 숲' in t.locator('body').inner_text()); shot(t, '70-act2-teacher')
+        print('\n'.join(errs)); print('실패 %d개: %s' % (len(fails), ', '.join(fails)) if fails else '액트 2 시험 통과'); br.close(); sys.exit(1 if fails or errs else 0)
     if os.environ.get('AREAS_ONLY'):      # 장소만 빨리 보기: 새 판을 시작하고 바로 점등해 길을 모두 연 뒤 장소 시험만 돈다
         d = page('demo.html?demo=1&as=t'); d.click('#dReset'); d.wait_for_timeout(900); d.click('#dStart'); d.wait_for_timeout(900)
         d.evaluate('(async()=>{const {setCfg}=await import("./js/sync.js");await setCfg({lit:Date.now(),gateOpen:Date.now()})})()'); d.wait_for_timeout(500)
@@ -181,7 +226,8 @@ with sync_playwright() as p:
         s.fill('#fT', '나는 끝까지 해내는 길잡이예요.'); s.click('#fOk'); s.wait_for_timeout(900); talk_through(s); s.wait_for_timeout(500)
         ok('다시 내면 불씨가 돌아온다', T(s, '#fuel b') == '2')
         t.bring_to_front(); t.locator('.sheet [data-close]').click(); t.wait_for_timeout(300)
-        t.fill('#nqT', '수학 익힘 42쪽 끝내기'); t.fill('#nqX', '다 풀고 채점까지 하면 눌러요.'); t.click('#nqGo'); t.wait_for_timeout(600)
+        t.fill('#nqT', '수학 익힘 42쪽 끝내기'); t.fill('#nqX', '다 풀고 채점까지 하면 눌러요.'); t.click('#nqGo'); t.wait_for_timeout(900)
+        if not (t.locator('.q-row').count() == 13 and t.input_value('#nqT') == ''): print('     진단:', t.locator('.q-row').count(), repr(t.input_value('#nqT')), t.locator('.sheet').count(), T(t, '.toast') if t.locator('.toast').count() else '')
         ok('교사: 퀘스트 더하기', t.locator('.q-row').count() == 13 and t.input_value('#nqT') == '')
         s.bring_to_front(); s.wait_for_timeout(1200); s.click('#btnTodo'); s.wait_for_timeout(300)
         if s.locator('.q-card').count() not in (3, 4): print('     진단:', s.locator('.q-card').count(), s.locator('.sheet').count(), s.evaluate('JSON.stringify([Object.keys(__A.quests), __A.talking, document.querySelectorAll(".talk").length, [...document.querySelectorAll(".q-card")].map(x=>x.dataset.q)])')); shot(s, 'xx-diag')

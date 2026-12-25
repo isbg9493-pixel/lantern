@@ -85,7 +85,7 @@ export default {
         lamps: [[-10.5, -2.4, 0]],
         paths: [{ w: 2.2, pts: [[-14.6, 0], [-9, 0.4], [-3.6, 0]] }],
         sign: { x: -11, z: 3.2, r: 70, text: '등불지기 터' } } },
-    hill: { name: '뒷산 마루', need: 2, icon: '⛰️', sub: '돌계단 끝, 모두의 문이 서 있는 곳',
+    hill: { name: '뒷산 마루', need: 2, final: true, icon: '⛰️', sub: '돌계단 끝, 모두의 문이 서 있는 곳',
       places: { gate: { type: 'gate', x: 0, z: -11.5, r: 0, label: '모두의 문' } },
       layout: { terrain: 'hill', start: [0, 14], face: 180, bound: { rx: 10.5, rz: 17.5, cx: 0, cz: 0 },
         exits: [{ to: 'town', x: 0, z: 16.4, r: 0, label: '시작 마을' }],

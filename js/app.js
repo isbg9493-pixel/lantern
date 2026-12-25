@@ -142,9 +142,13 @@ const areaName = (id) => (id === 'town' ? A.stage.name : (areas()[id] || {}).nam
 function areaOpen(id) {
   if (id === 'town') return true; const a = areas()[id]; if (!a || !A.cfg) return false;
   if (A.cfg.lit || seen('w' + id)) return true;
-  if (id === 'hill') return info().idx >= (A.cfg.gateDay || 99) || !!A.cfg.gateOpen;
+  if (a.final) return info().idx >= (A.cfg.gateDay || 99) || !!A.cfg.gateOpen;      // 마지막 장소(모두의 문)는 문이 나타나는 날부터
   return gauge().p >= (a.need || 0);
 }
+/** 끊어진 다리가 놓였는가(스테이지에 bridge 가 있을 때): 반 등불이 need 만큼 찼거나, 한 번 놓인 뒤 */
+const bridgeOn = () => { const b = (A.stage || {}).bridge; return !b || !!(A.cfg && A.cfg.lit) || seen('brg') || gauge().p >= b.need; };
+const GQ = () => qdef(R('group')) || {};                       // 모둠 퀘스트(석등·다리 등…)
+const thing = (q) => (q && q.thing) || '석등';                 // 모둠이 맡는 것의 이름
 const foundN = (q) => (q.finds || []).filter((f) => seen(f)).length;
 /** 우리 모둠이 석등을 얼마나 세웠나 [한 사람, 모둠 인원] — 교사 기기가 pub.grp 에 올린다. 아직 없으면 내 것만 */
 function myGroup() { const g = A.gid && ((A.pub || {}).grp || {})[A.gid]; return g ? [Number(g[0]) || 0, Math.max(1, Number(g[1]) || 1)] : [isDone(qdef(R('group')) || { id: '-' }) ? 1 : 0, 1]; }
@@ -159,7 +163,7 @@ async function travel(id) {
 function placeSheet() {
   const g = gauge(), row = (id, icon, name, sub, open) => '<button class="p-row' + (A.area === id ? ' here' : '') + (open ? '' : ' shut') + '" data-go="' + id + '"><span class="p-face">' + icon + '</span><span class="p-txt"><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span><i class="p-go">' + (A.area === id ? '여기' : open ? '가기 ›' : '🔒') + '</i></button>';
   let html = row('town', '🏮', A.stage.name, '거점 마을 · 사람들이 사는 곳', true);
-  Object.keys(areas()).forEach((id) => { const a = areas()[id], open = areaOpen(id); html += row(id, a.icon || '📍', a.name, open ? a.sub || '' : id === 'hill' ? '문이 나타나는 날에 열려요' : '반 등불이 ' + Math.round((a.need || 0) * 100) + '%가 되면 열려요 (지금 ' + Math.floor(g.p * 100) + '%)', open); });
+  Object.keys(areas()).forEach((id) => { const a = areas()[id], open = areaOpen(id); html += row(id, a.icon || '📍', a.name, open ? a.sub || '' : a.final ? '문이 나타나는 날에 열려요' : '반 등불이 ' + Math.round((a.need || 0) * 100) + '%가 되면 열려요 (지금 ' + Math.floor(g.p * 100) + '%)', open); });
   const s = sheet('<h2 class="sh-title">📍 장소</h2><p class="sh-sub">반 등불이 밝아질수록 갈 수 있는 곳이 늘어요.</p><div class="p-list">' + html + '</div>');
   s.el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.go; if (!areaOpen(id)) return toast('아직 안개가 짙어요.'); s.close(); if (A.view !== 'town') showTown().then(() => travel(id)); else travel(id); }));
 }
@@ -292,7 +296,7 @@ function paint() {
     const pl = (A.pub || {}).pillars, mx = pl ? Math.max(1, ...[1, 2, 3, 4].map((i) => (pl.best || {})[i] || 0)) : 1;
     const ex = { town: true }, found = {}; Object.keys(areas()).forEach((id) => { ex[id] = areaOpen(id); (((areas()[id].layout || {}).finds) || []).forEach((f) => { if (seen(f.id)) found[f.id] = true; }); });
     const gp = myGroup(), lamps = Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001));      // 옛 등불지기 터: 우리 모둠이 세운 만큼 석등이 켜진다
-    A.V.setState({ marks, gate: inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, exits: ex, found,
+    A.V.setState({ marks, gate: inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, exits: ex, found, bridge: bridgeOn(),
       pillars: A.area === 'ruin' ? [0, 1, 2, 3].map((i) => (i < lamps ? 1 : 0)) : [1, 2, 3, 4].map((i) => (pl ? ((pl.best || {})[i] || 0) / mx : 0) * (inf.idx >= 2 ? 1 : 0)) });
   }
   if (A.view === 'town' && A.simple) paintList(marks, g, d, inf);
@@ -308,7 +312,7 @@ function paintNear() {
   const b = $('talkBtn'), k = A.view === 'town' && !A.simple && !A.talking ? A.near : null;
   if (!k) { b.hidden = true; return; }
   const n = (A.stage.npcs || {})[k];
-  b.textContent = k === 'lantern' ? '🏮 등불 살펴보기' : k === 'gate' ? '🚪 문 살펴보기' : k.startsWith('to:') ? (areaOpen(k.slice(3)) ? '➜ ' + areaName(k.slice(3)) + '(으)로 가기' : '🔒 ' + areaName(k.slice(3))) : k.startsWith('find:') ? '📜 두루마리 줍기' : k.startsWith('spot:') ? '🗿 석등 살펴보기' : '💬 ' + (n ? n.name : '') + '에게 말 걸기';
+  b.textContent = k === 'lantern' ? '🏮 등불 살펴보기' : k === 'gate' ? '🚪 문 살펴보기' : k.startsWith('to:') ? (areaOpen(k.slice(3)) ? '➜ ' + areaName(k.slice(3)) + '(으)로 가기' : '🔒 ' + areaName(k.slice(3))) : k.startsWith('find:') ? '✨ 살펴보기' : k.startsWith('spot:') ? '🏮 ' + thing(GQ()) + ' 살펴보기' : '💬 ' + (n ? n.name : '') + '에게 말 걸기';
   b.hidden = false;
 }
 /* 간단 보기: 3D 없이 목록으로 (휴대폰·느린 기기·전자칠판) */
@@ -321,7 +325,7 @@ function paintList(marks, g, d, inf) {
   Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if ((!n.pos && !n.on) || (n.area || 'town') !== ar) return; html += row(k, avatar(k, { sleep: k === R('elder') && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
   // 간단 보기에서는 걸어 다니는 대신 목록에서 고른다: 두루마리는 한 번에 하나씩 '살펴보기', 석등·나가는 길은 줄마다
   { const left = (lay.finds || []).filter((f) => !seen(f.id)); if (left.length) html += row('find:' + left[0].id, '📜', '주변 살펴보기', '반짝이는 것이 ' + left.length + '개 보여요', true); }
-  (lay.spots || []).forEach((sp) => { html += row('spot:' + sp.id, '🗿', sp.id + '번 석등', '꺼진 석등', false); });
+  (lay.spots || []).forEach((sp) => { html += row('spot:' + sp.id, '🏮', sp.id + '번 ' + thing(GQ()), '꺼져 있어요', false); });
   if (ar === 'hill' && inf.idx >= (A.cfg.gateDay || 99)) html += row('gate', '🚪', '모두의 문', A.cfg.gateOpen ? '문이 열렸어요' : '손자국이 가득한 돌문', false);
   (lay.exits || []).forEach((e) => { const open = areaOpen(e.to); html += row('to:' + e.to, open ? '➜' : '🔒', e.label, open ? '이 길로 가요' : '아직 안개가 짙어요', false); });
   html += '</div></div>';
@@ -351,6 +355,7 @@ async function storyBeats() {
     if (d && inf.idx >= 1 && !seen('d' + d.n)) { await say(d.scene); await markSeen('d' + d.n); }
     const step = Math.min(4, Math.floor(gauge().p * 4));
     if (step >= 1 && !seen('st' + step) && st.steps[step]) { toast('🔥 ' + st.steps[step], 3600); SFX.ember(); await markSeen('st' + step); }
+    if (st.bridge && !seen('brg') && !A.cfg.lit && gauge().p >= st.bridge.need) { await markSeen('brg'); paint(); SFX.ember(); toast('🌉 다리가 놓였어요!', 3600); if (A.area === 'town') await say(st.bridge.talk); }
     if (A.cfg.gateOpen && !seen('gate')) { await diaryShow(true); await markSeen('gate'); }
     if (A.cfg.lit && !seen('lit')) {
       SFX.bell(); await cutscene(withBg([{ art: 'village', o: { p: 0.3 }, t: '불씨가 한 줄로 광장에 모였어요.' }, { art: 'village', o: { p: 1 }, t: st.name + '의 등불이\n다시 켜졌어요!', last: '할머니 만나기' }]), vars());
@@ -366,7 +371,7 @@ async function onTalk(key) {
   if (A.talking) return;
   const st = A.stage, inf = info();
   if (key === 'lantern') { await say(st.lantern); return gaugeSheet(); }
-  if (key.startsWith('to:')) { const id = key.slice(3); if (areaOpen(id)) return travel(id); return say(id === 'hill' ? st.closedHill : st.closed); }
+  if (key.startsWith('to:')) { const id = key.slice(3); if (areaOpen(id)) return travel(id); return say((areas()[id] || {}).final ? st.closedHill : st.closed); }
   if (key.startsWith('find:')) return pickFind(key.slice(5));
   if (key.startsWith('spot:')) { const q = qdef(R('group')); return q ? runQuest(q, { spot: key.slice(5) }) : null; }
   { const e = openQuests().find((q) => q.type === 'errand' && q.via === key && !isDone(q));      // 심부름: 받는 사람
@@ -414,7 +419,8 @@ async function pickFind(id) {
   if (seen(id)) return; const q = openQuests().find((x) => (x.finds || []).indexOf(id) >= 0);
   await markSeen(id); SFX.ember(); paint();
   const n = q ? foundN(q) : 0, all = q ? q.finds.length : 0, npc = q ? (A.stage.npcs[q.npc] || {}).name : '';
-  sheet('<h2 class="sh-title">📜 쪽지를 찾았어요' + (all ? ' (' + n + ' / ' + all + ')' : '') + '</h2><p class="note-box">' + esc((A.stage.notes || {})[id] || '') + '</p>' + (all && n >= all ? '<p class="f-note">다 모았어요! ' + esc(npc) + '에게 가져가요.</p>' : '') + '<button class="btn primary wide" data-close>챙겼어요</button>');
+  const nm = (q && q.thing) || '쪽지';
+  sheet('<h2 class="sh-title">' + ((q && q.icon) || '📜') + ' ' + esc(nm) + (/[가-힣]$/.test(nm) && (nm.charCodeAt(nm.length - 1) - 44032) % 28 ? '을' : '를') + ' 찾았어요' + (all ? ' (' + n + ' / ' + all + ')' : '') + '</h2><p class="note-box">' + esc((A.stage.notes || {})[id] || '') + '</p>' + (all && n >= all ? '<p class="f-note">다 모았어요! ' + esc(npc) + '에게 가져가요.</p>' : '') + '<button class="btn primary wide" data-close>챙겼어요</button>');
 }
 function head(q) {
   const k = KIND[q.kind] || KIND.none;
@@ -474,10 +480,10 @@ const FORMS = {
   /* 📜 찾기: 다 찾으면 건넨다. 덜 찾았으면 몇 개 남았는지만 */
   find(q) {
     const n = foundN(q), all = q.finds.length, here = A.area === q.area;
-    const dots = '<div class="duty-box"><div class="duty-dots">' + q.finds.map((f) => '<i class="' + (seen(f) ? 'on' : '') + '">📜</i>').join('') + '</div><p>' + (n >= all ? '쪽지를 다 모았어요!' : n + '장 찾았어요. ' + (all - n) + '장 더 찾아요.') + '</p></div>';
-    if (n < all) return sheet(head(q) + dots + '<p class="f-note">' + (here ? '반짝이는 두루마리를 찾아 가까이 가요.' : '📍 ' + esc(areaName(q.area)) + '에서 찾아요.') + '</p><button class="btn primary wide" data-close>찾으러 갈게요</button>');
+    const dots = '<div class="duty-box"><div class="duty-dots">' + q.finds.map((f) => '<i class="' + (seen(f) ? 'on' : '') + '">' + (q.icon || '📜') + '</i>').join('') + '</div><p>' + (n >= all ? esc(q.thing || '쪽지') + ' ' + all + '개를 다 모았어요!' : n + '개 찾았어요. ' + (all - n) + '개 더 찾아요.') + '</p></div>';
+    if (n < all) return sheet(head(q) + dots + '<p class="f-note">' + (here ? '반짝이는 곳을 찾아 가까이 가요.' : '📍 ' + esc(areaName(q.area)) + '에서 찾아요.') + '</p><button class="btn primary wide" data-close>찾으러 갈게요</button>');
     if (!here) return sheet(head(q) + dots + '<p class="f-note">📍 ' + esc(areaName(q.area)) + '의 ' + esc(A.stage.npcs[q.npc].name) + '에게 가져가요.</p><button class="btn primary wide" data-close>알겠어요</button>');
-    const s = sheet(head(q) + dots + '<span class="f-err" hidden></span>' + okBtn('쪽지를 건네요')), b = s.el.querySelector('#fOk');
+    const s = sheet(head(q) + dots + '<span class="f-err" hidden></span>' + okBtn('모은 것을 건네요')), b = s.el.querySelector('#fOk');
     b.addEventListener('click', () => guard(s, b, () => complete(q, n)));
   },
   /* ✉️ 심부름: 받기 → 다른 장소의 사람에게 전하기 → 돌아와 답장 쓰기 */
@@ -492,9 +498,9 @@ const FORMS = {
   },
   /* 🗿 석등 세우기(모둠): 석등 하나를 맡고 모둠을 위한 다짐 한 줄 → 모둠이 다 하면 네 석등이 모두 켜진다 */
   spot(q, ctx) {
-    const gp = myGroup(), bar = '<div class="duty-box"><div class="duty-dots">' + [0, 1, 2, 3].map((i) => '<i class="' + (i < Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001)) ? 'on' : '') + '">🏮</i>').join('') + '</div><p>' + (A.gid ? '우리 모둠 ' + gp[1] + '명 가운데 ' + gp[0] + '명이 석등을 맡았어요.' : '모둠 친구가 모두 맡으면 넷 다 켜져요.') + '</p></div>';
-    if (!ctx.spot) return sheet(head(q) + bar + '<p class="f-note">📍 ' + esc(areaName(q.area)) + '에서 석등 하나를 골라 가까이 가요.</p><button class="btn primary wide" data-close>알겠어요</button>');
-    const s = sheet(head(q) + bar + '<p class="f-note">🗿 ' + esc(ctx.spot) + '번 석등을 맡아요.</p>' + textForm(q) + okBtn('석등을 맡을게요')), t = bindCount(s, q), b = s.el.querySelector('#fOk');
+    const gp = myGroup(), bar = '<div class="duty-box"><div class="duty-dots">' + [0, 1, 2, 3].map((i) => '<i class="' + (i < Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001)) ? 'on' : '') + '">🏮</i>').join('') + '</div><p>' + (A.gid ? '우리 모둠 ' + gp[1] + '명 가운데 ' + gp[0] + '명이 ' + esc(thing(q)) + '을 맡았어요.' : '모둠 친구가 모두 맡으면 넷 다 켜져요.') + '</p></div>';
+    if (!ctx.spot) return sheet(head(q) + bar + '<p class="f-note">📍 ' + esc(areaName(q.area)) + '에서 ' + esc(thing(q)) + ' 하나를 골라 가까이 가요.</p><button class="btn primary wide" data-close>알겠어요</button>');
+    const s = sheet(head(q) + bar + '<p class="f-note">🏮 ' + esc(ctx.spot) + '번 ' + esc(thing(q)) + '을 맡아요.</p>' + textForm(q) + okBtn('내가 맡을게요')), t = bindCount(s, q), b = s.el.querySelector('#fOk');
     b.addEventListener('click', () => { const v = t.value.trim(); if (v.length < (q.min || 2)) return fail(s, (q.min || 2) + '글자 이상 적어 주세요.'); guard(s, b, () => complete(q, ctx.spot + '|' + v)); });
   },
   check(q) {

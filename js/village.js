@@ -160,7 +160,7 @@ function podium(B, w, d, lift, stairX) {
   [-1, 1].forEach((s) => { const x0 = sx + s * 1.7, x1 = s * (w / 2 - 0.3), len = Math.abs(x1 - x0); if (len < 1) return; const cx = (x0 + x1) / 2; B.box('stone', len, 0.75, 0.5, cx, 0.37, d / 2 - 0.3); B.box(TILE, len + 0.15, 0.16, 0.86, cx, 0.8, d / 2 - 0.3); B.box(TILE_D, len, 0.14, 0.4, cx, 0.93, d / 2 - 0.3); });
 }
 const SIZE = { house: [7, 4.8], school: [8, 4.4], shop: [5.6, 4.2], workshop: [5.6, 4.2], hut: [4.4, 3.6], tower: [4.6, 4.6], gate: [5.4, 1.4] };
-const padOf = (type) => (type === 'tower' ? [5.4, 5.4] : type === 'gate' ? [7, 3] : type === 'hut' ? [SIZE.hut[0] + 2.4, SIZE.hut[1] + 2.6] : [SIZE[type][0] + 3.6, SIZE[type][1] + 4.2]);
+const padOf = (type) => (!SIZE[type] ? [6, 6] : type === 'tower' ? [5.4, 5.4] : type === 'gate' ? [7, 3] : type === 'hut' ? [SIZE.hut[0] + 2.4, SIZE.hut[1] + 2.6] : [SIZE[type][0] + 3.6, SIZE[type][1] + 4.2]);
 /** 건물 한 채를 지금 자리에 짓는다. 돌려주는 값: 이름표 높이 */
 function building(B, type, n, lift) {
   const [w, d] = SIZE[type] || SIZE.hut, pad = padOf(type);
@@ -210,6 +210,52 @@ function pine(B, x, y, z, seed) {
   B.cone(0x2d6650, 1.6 * k, 2.5 * k, 6, x, y + 2.4 * k, z, seed); B.cone(0x3a7d60, 1.15 * k, 2.1 * k, 6, x, y + 3.7 * k, z, seed * 2);
 }
 
+/* ---------- 숲 마을(4월 새싹 숲 — assets/bg/m04.webp 기준) ---------- */
+const LEAF = [0x4f9a55, 0x63b064, 0x3f8448, 0x78bf6a], BUD = [0xb9e08a, 0xd6ef9f, 0x9fd070];
+/** 큰 활엽수: 굵은 줄기 + 둥근 잎 덩이 */
+function oak(B, x, y, z, seed) {
+  const k = 1.1 + (seed % 5) * 0.2; B.cyl(0x6b4a34, 0.36 * k, 0.6 * k, 4.2 * k, 7, x, y + 2.1 * k, z);
+  [[0, 5.4, 0, 2.5], [-1.5, 4.5, 0.5, 1.7], [1.6, 4.7, -0.4, 1.8], [0.3, 4.4, 1.6, 1.6], [-0.3, 6.4, -0.8, 1.6]].forEach(([a, b, c, r], i) => B.ball(LEAF[(i + seed) % 4], r * k, x + a * k, y + b * k, z + c * k, 1, 0.82, 1));
+}
+/** 새순 나무: 작고 연두빛 */
+function sapling(B, x, y, z, seed) {
+  const k = 0.85 + (seed % 3) * 0.14; B.cyl(0x7a5a3c, 0.14 * k, 0.24 * k, 2 * k, 6, x, y + 1 * k, z);
+  [[0, 2.7, 0, 1.25], [-0.8, 2.2, 0.2, 0.85], [0.8, 2.3, -0.2, 0.9], [0.1, 3.4, 0.1, 0.8]].forEach(([a, b, c, r], i) => B.ball(BUD[(i + seed) % 3], r * k, x + a * k, y + b * k, z + c * k, 1, 0.85, 1));
+}
+const LOG = 0x8a6242, LOG_D = 0x5e4230;
+/** 통나무집 몸채: 통나무 벽 + 이끼 낀 뾰족지붕 + 둥근 창 + 굴뚝. 문이 +z */
+function cabinBody(B, w, d, hgt, n) {
+  B.box('stone', w + 0.6, 0.3, d + 0.6, 0, 0.15, 0); B.box(LOG, w, hgt, d, 0, 0.3 + hgt / 2, 0);
+  for (let i = 0; i < Math.floor(hgt / 0.5); i++) { B.box(LOG_D, w + 0.08, 0.06, d + 0.08, 0, 0.55 + i * 0.5, 0); }
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.cyl(LOG_D, 0.2, 0.2, hgt + 0.2, 7, a * w / 2, 0.3 + hgt / 2, b * d / 2));
+  B.geo('moss', roofGeo(w + 1.6, d + 1.8, hgt * 0.95, 0.15), 0, 0.3 + hgt, 0); B.box(LOG_D, w + 1.2, 0.14, d + 1, 0, 0.26 + hgt, 0);
+  const g = gableGeo((d + 1.8) * 0.8, hgt * 0.76); B.geo('gableLog', g, -w / 2 - 0.02, 0.32 + hgt, 0); B.geo('gableLog', g, w / 2 + 0.02, 0.32 + hgt, 0);
+  B.box(LOG_D, 1.1, hgt * 0.72, 0.12, -w / 4, 0.3 + hgt * 0.36, d / 2 + 0.04); B.box(0xb98a5a, 0.86, hgt * 0.6, 0.06, -w / 4, 0.3 + hgt * 0.34, d / 2 + 0.1);
+  B.cyl('win' + (n % 4), 0.5, 0.5, 0.1, 12, w / 4, 0.3 + hgt * 0.56, d / 2 + 0.03, Math.PI / 2); B.cyl(LOG_D, 0.6, 0.6, 0.06, 12, w / 4, 0.3 + hgt * 0.56, d / 2, Math.PI / 2);
+  B.box('stone', 0.7, 1.5, 0.7, w / 4, 0.3 + hgt * 1.55, -d / 5); B.box(0xc7d98a, 1.1, 0.22, 0.34, w / 4, 0.3 + hgt * 0.3, d / 2 + 0.22); [0xf2a6c2, 0xf6d65a, 0xfff6d8].forEach((c, i) => B.ball(c, 0.13, w / 4 - 0.34 + i * 0.34, 0.3 + hgt * 0.3 + 0.2, d / 2 + 0.22));
+}
+/** 숲 마을 건물 한 채. 돌려주는 값: 이름표 높이 */
+function forestBuilding(B, type, n) {
+  if (type === 'cabin') { cabinBody(B, 5.2, 4.2, 2.5, n); jar(B, -3.3, 1.6, 0.7); eaveLamp(B, n, 2.9, 2.7, 2.6); return 6.2; }
+  if (type === 'mill') {            // 물레방앗간: 통나무집 + 물레 받침(물레바퀴는 돌아야 해서 따로 만든다)
+    cabinBody(B, 5.6, 4.4, 2.7, n); B.box(LOG_D, 0.4, 2.6, 0.4, 3.6, 1.3, 0.9); B.box(LOG_D, 0.4, 2.6, 0.4, 3.6, 1.3, -0.9); B.box('stone', 1.4, 0.5, 2.6, 3.6, 0.1, 0); eaveLamp(B, n, -2.9, 2.9, 2.7); return 6.6;
+  }
+  if (type === 'treehouse') {       // 나무 위 집: 굵은 나무 + 마루 + 작은 집 + 사다리 + 잎
+    B.cyl(0x6b4a34, 1.0, 1.5, 9.5, 9, 0, 4.75, 0); [[1.2, 0.5], [-1, 0.9], [0.2, -1.3]].forEach(([a, b]) => B.cone(0x6b4a34, 0.7, 1.6, 6, a, 0.5, b));
+    B.cyl(LOG, 3.3, 3.1, 0.3, 10, 0, 4.6, 0); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; if (Math.abs(a - Math.PI / 2) < 0.5) continue; B.box(LOG_D, 0.12, 0.9, 0.12, Math.cos(a) * 3.1, 5.2, Math.sin(a) * 3.1); } B.cyl(LOG_D, 3.14, 3.14, 0.08, 14, 0, 5.62, 0);
+    B.push(0, 4.75, -0.6, 0); B.box(LOG, 3.2, 2, 2.6, 0, 1, 0); B.geo('moss', roofGeo(4.4, 3.8, 1.7, 0.1), 0, 2, 0); B.box(LOG_D, 0.8, 1.4, 0.1, -0.7, 0.7, 1.32); B.cyl('win' + (n % 4), 0.38, 0.38, 0.1, 10, 0.8, 1.1, 1.3, Math.PI / 2); B.pop();
+    for (let i = 0; i < 9; i++) B.box(LOG_D, 0.9, 0.1, 0.14, 0, 0.5 + i * 0.5, 3.3 - i * 0.04); B.box(LOG, 0.1, 4.8, 0.1, -0.45, 2.4, 3.3); B.box(LOG, 0.1, 4.8, 0.1, 0.45, 2.4, 3.3);
+    [[0, 11.5, 0, 3.6], [-2.6, 10, 1, 2.6], [2.7, 10.3, -0.6, 2.7], [0.4, 10, 2.6, 2.4], [-0.6, 13, -1.4, 2.4]].forEach(([a, b, c, r], i) => B.ball(LEAF[(i + n) % 4], r, a, b, c, 1, 0.78, 1));
+    eaveLamp(B, n, 2.4, 4, 2.2); eaveLamp(B, n + 1, -2.6, 4, 1.8); return 8.6;
+  }
+  // 어미나무: 숲에서 가장 큰 나무. 남쪽으로 뻗은 가지에 숲의 등불이 걸린다(등불은 밝기가 바뀌어야 해서 따로 만든다)
+  B.cyl(0x5e4230, 2.3, 3.4, 13, 11, 0, 6.5, 0); for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3; B.cone(0x5e4230, 1.5, 3.4, 6, Math.cos(a) * 3.3, 1.2, Math.sin(a) * 3.3); }
+  B.cyl(0x5e4230, 0.5, 0.75, 6.4, 7, 0, 8.2, 2.9, 1.15); B.cyl(0x5e4230, 0.4, 0.6, 5.6, 7, -3.2, 9.6, -0.6, 0.2, 1.1); B.cyl(0x5e4230, 0.4, 0.6, 5.6, 7, 3.2, 10, -0.4, -0.2, -1.1);
+  [[0, 17, 0, 7], [-5.4, 14.5, 1.4, 5], [5.6, 15, -1, 5.2], [0.6, 14.4, 5.4, 4.6], [-1, 19.5, -3, 4.8], [-3, 13.6, -5, 4.4], [4, 13.8, 4, 4]].forEach(([a, b, c, r], i) => B.ball(LEAF[i % 4], r, a, b, c, 1, 0.74, 1));
+  return 9.5;
+}
+const FOREST = { cabin: [5.2, 4.2], mill: [5.6, 4.4], treehouse: [6.2, 6.2], bigtree: [6.4, 6.4] };
+
 export function webglOK() {
   try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; }
 }
@@ -221,7 +267,9 @@ export function createVillage(canvas, stage, opt) {
   const AREA = opt.area || 'town', DEF = AREA === 'town' ? stage : Object.assign({ places: {}, layout: {} }, (stage.areas || {})[AREA]);
   const L = DEF.layout || {}, R = rnd(20261225 + AREA.length * 7 + AREA.charCodeAt(0));
   const ELDER = (stage.roles || {}).elder || 'dasom';      // 등불이 켜질 때까지 잠들어 있는 사람
-  const TR = L.terrain || 'town', CENTER = TR === 'town';      // 광장·화톳불·큰 등불은 거점 마을에만
+  const TR = L.terrain || 'town', CENTER = TR === 'town';      // 광장·화톳불·큰 등불은 한옥 거점 마을에만
+  const TH = stage.theme || 'hanok', FLIP = L.flip ? -1 : 1;      // theme: 스테이지의 꾸밈새(hanok 한옥 마을 · forest 숲 마을) / flip: 같은 땅 모양을 좌우로 뒤집어 쓴다
+  const treeFar = TH === 'forest' ? oak : pine, treeNear = TH === 'forest' ? sapling : blossom;
   // 그리개는 캔버스마다 하나만 만들어 계속 쓴다 — 장소를 옮길 때마다 새로 만들면 몇 번 뒤에 3D 가 안 뜨는 기기가 있다
   const renderer = RENDS.get(canvas) || new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); RENDS.set(canvas, renderer);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -234,8 +282,10 @@ export function createVillage(canvas, stage, opt) {
   const BR = TR === 'town' ? (L.bridge || { x: 2, z0: 20.4, z1: 33.6 }) : { x: 9999, z0: 9999, z1: 10000 }, WATER_Y = -0.6;
   const hills = L.hills || [];
   /** 구역마다 땅 모양이 다르다: river 냇가(서쪽이 물) · pass 굽이굽이 오르는 고갯길 · ruin 숲속 빈터(둘레가 높다) · hill 돌계단 위 마루 */
+  const streamX = (z) => 2.2 * Math.sin(z * 0.1);      // 숲 마을 한가운데를 가르는 냇물(어미나무 뿌리에서 솟아 남쪽으로)
   function gyArea(x, z) {
-    const n = 0.25 * Math.sin(x * 0.23 + 1) * Math.cos(z * 0.19); let h;
+    x *= FLIP; const n = 0.25 * Math.sin(x * 0.23 + 1) * Math.cos(z * 0.19); let h;
+    if (TR === 'grove') { const rv = (1 - sm((Math.abs(x - streamX(z)) - 1.5) / 2.2)) * sm((z + 9.5) / 2.5); h = (0.25 + n + 2.6 * sm((Math.hypot(x, z - 4) - 23) / 10)) * (1 - rv) - 1.25 * rv; for (const q of hills) { const d = Math.hypot(x - q.x, z - q.z) / q.r; if (d < 1) h += q.h * sm(1 - d) * (1 - rv); } return h; }
     if (TR === 'river') { const rv = sm((-12 + 3 * Math.sin(z * 0.13) - x) / 4); h = (0.3 + n) * (1 - rv) - 1.3 * rv + 2.6 * sm((-x - 36) / 6) + 1.8 * sm((Math.hypot(x - 8, z) - 27) / 8) * (1 - rv); }
     else if (TR === 'pass') h = 10 * sm((18 - z) / 52) + 3.2 * sm((Math.abs(x - 7 * Math.sin(z * 0.11)) - 6.5) / 7) + n;
     else if (TR === 'ruin') { const r = Math.hypot(x, z); h = 2.8 * sm((r - 15) / 10) + n * sm((r - 6) / 6); }
@@ -265,7 +315,8 @@ export function createVillage(canvas, stage, opt) {
     return best;
   }
   const decks = L.decks || [];      // 나루터 널판 같은 것: {x0, x1, z0, z1, y}
-  const deckAt = (x, z) => { for (const d of decks) if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.y; return -99; };
+  let gateWas = false, gridOk = null; const dyn = {};      // 상태에 따라 생기는 널판이 지금 있는가(예: dyn.bridge)
+  const deckAt = (x, z) => { for (const d of decks) if ((!d.when || dyn[d.when]) && x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.y + (d.when ? Math.sin(((x - d.x0) / (d.x1 - d.x0)) * Math.PI) * 0.35 : 0); return -99; };      // 놓인 다리는 가운데가 살짝 솟았다
   const walkY = (x, z) => { let g = Math.abs(x - BR.x) < 1.5 && z > BR.z0 && z < BR.z1 ? Math.max(gy(x, z), deckY(z)) : gy(x, z); if (decks.length) g = Math.max(g, deckAt(x, z)); return terr.length ? Math.max(g, terrY(x, z)) : g; };
 
   /* ---------- 재질 ---------- */
@@ -275,6 +326,7 @@ export function createVillage(canvas, stage, opt) {
     roof: () => toon(0xffffff, { map: texTile, side: THREE.DoubleSide }),
     stone: () => { const m = toon(0xffffff, { map: texStone }); m.userData.tri = 0.42; return m; },
     gable: () => toon(WALL, { side: THREE.DoubleSide }),
+    moss: () => toon(0x6f9a55, { side: THREE.DoubleSide }), gableLog: () => toon(LOG, { side: THREE.DoubleSide }),
     mt1: () => new THREE.MeshBasicMaterial({ fog: false }), mt2: () => new THREE.MeshBasicMaterial({ fog: false }),
     fire: () => new THREE.MeshBasicMaterial({ color: 0x241a14 })
   };
@@ -313,17 +365,18 @@ export function createVillage(canvas, stage, opt) {
   if (CENTER) paths.push({ w: 3, pts: curve([[0.4, plazaR - 0.6], [1.6, 14.5], [BR.x, BR.z0 + 0.6]]) });      // 마을 들머리 → 나무다리
   const groundTex = canvasTex(2048, 2048, (c, W) => {
     const k = W / GS, X = (x) => (x + GS / 2) * k, G = rnd(11);
-    c.fillStyle = '#6f9a5c'; c.fillRect(0, 0, W, W);
+    c.fillStyle = TH === 'forest' ? '#5c9652' : '#6f9a5c'; c.fillRect(0, 0, W, W);
     for (let i = 0; i < 2600; i++) { const x = G() * W, y = G() * W, r = 10 + G() * 46; c.fillStyle = ['rgba(92,138,78,.28)', 'rgba(132,170,98,.24)', 'rgba(74,120,72,.22)', 'rgba(150,180,104,.18)'][(G() * 4) | 0]; c.beginPath(); c.ellipse(x, y, r, r * (0.5 + G() * 0.5), G() * 3, 0, 7); c.fill(); }
     if (CENTER) { const g = c.createLinearGradient(0, X(19.5), 0, X(23)); g.addColorStop(0, 'rgba(120,110,84,0)'); g.addColorStop(1, 'rgba(120,110,84,.9)'); c.fillStyle = g; c.fillRect(0, X(19.5), W, X(34) - X(19.5)); }   // 냇가 흙
     const cols = ['#a39d91', '#948e81', '#aea89c', '#877f73', '#9b9488', '#b3aa98'];
     const stone = (x, z, w, h, rot) => { c.save(); c.translate(X(x), X(z)); c.rotate(rot); c.fillStyle = cols[(G() * cols.length) | 0]; rr(c, (-w / 2) * k, (-h / 2) * k, w * k, h * k, Math.min(w, h) * k * 0.32); c.fill(); c.strokeStyle = 'rgba(52,46,38,.55)'; c.lineWidth = 2; c.stroke(); c.restore(); };
     c.lineCap = c.lineJoin = 'round';
     paths.forEach((p) => {      // 길: 흙 바탕 + 박석
-      c.strokeStyle = '#6d6a5e'; c.lineWidth = (p.w + 0.5) * k; c.beginPath(); p.pts.forEach((v, i) => (i ? c.lineTo(X(v.x), X(v.z)) : c.moveTo(X(v.x), X(v.z)))); c.stroke();
+      c.strokeStyle = TH === 'forest' ? '#8a7450' : '#6d6a5e'; c.lineWidth = (p.w + 0.5) * k; c.beginPath(); p.pts.forEach((v, i) => (i ? c.lineTo(X(v.x), X(v.z)) : c.moveTo(X(v.x), X(v.z)))); c.stroke();
+      if (TH === 'forest') { c.strokeStyle = '#a58c62'; c.lineWidth = (p.w - 0.5) * k; c.stroke(); for (let i = 2; i < p.pts.length; i += 3) { const b = p.pts[i]; stone(b.x + (G() - 0.5) * p.w * 0.7, b.z + (G() - 0.5) * p.w * 0.7, 0.28 + G() * 0.2, 0.24 + G() * 0.16, G() * 3); } return; }      // 숲길: 흙길에 자갈 조금
       for (let i = 1; i < p.pts.length; i++) { const a = p.pts[i - 1], b = p.pts[i], rot = Math.atan2(b.z - a.z, b.x - a.x), nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1, n = Math.round(p.w / 0.66); for (let j = 0; j < n; j++) { const o = ((j + 0.5) / n - 0.5) * p.w + (G() - 0.5) * 0.12; stone(b.x + (nx / nl) * o + (G() - 0.5) * 0.1, b.z + (nz / nl) * o + (G() - 0.5) * 0.1, 0.5 + G() * 0.14, 0.52 + G() * 0.14, rot + (G() - 0.5) * 0.3); } }
     });
-    if (TR === 'river') { for (let z = -48; z < 48; z += 0.6) { const bx = -12 + 3 * Math.sin(z * 0.13); c.fillStyle = 'rgba(214,196,150,.8)'; c.fillRect(X(bx - 6), X(z), 8.5 * k, 0.7 * k); } }      // 냇가 모래톱
+    if (TR === 'river') { for (let z = -48; z < 48; z += 0.6) { const bx = -12 + 3 * Math.sin(z * 0.13); c.fillStyle = 'rgba(214,196,150,.8)'; c.fillRect(X(FLIP > 0 ? bx - 6 : -bx - 2.5), X(z), 8.5 * k, 0.7 * k); } }      // 냇가 모래톱
     if (CENTER) {
     c.fillStyle = '#6d6a5e'; c.beginPath(); c.arc(X(0), X(0), (plazaR + 0.25) * k, 0, 7); c.fill();      // 광장: 동심원 박석
     for (let r = plazaR - 0.4; r > 4.8; r -= 0.74) { const n = Math.round((2 * Math.PI * r) / 1.02), off = G() * 6; for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; stone(Math.sin(a) * r, Math.cos(a) * r, 0.62 + G() * 0.1, 0.9 + G() * 0.08, -a + (G() - 0.5) * 0.08); } }
@@ -399,7 +452,9 @@ export function createVillage(canvas, stage, opt) {
   if (!CENTER) picks.length = 0;
 
   /* ---------- 건물 · 담 · 장독 · 나무 ---------- */
-  const labels = []; let bell = null, gateG = null, gateDoorM = null, gateGlow = null, wn = 0;
+  const labels = []; let bell = null, gateG = null, gateDoorM = null, gateGlow = null, wn = 0, millWheel = null, lamp2 = null, glow2 = null;
+  let LC = CENTER ? { x: 1.2, z: -0.3, lim: 6.2 } : null;      // 등불 자리(말 걸 수 있는 곳). 숲 마을은 어미나무가 정한다
+  const addPick0 = (key, x, y, z, r, hh) => { const pk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(x, y + hh / 2, z); pk.userData.key = key; scene.add(pk); picks.push(pk); };
   Object.values(PL).forEach((pl) => {
     const p = pl.p, pad = padOf(p.type);
     if (p.type === 'gate') {              // 모두의 문은 나타났다 사라져야 해서 따로 그린다
@@ -409,6 +464,20 @@ export function createVillage(canvas, stage, opt) {
       gateGlow = glowSprite(texGlow); gateGlow.scale.set(0.1, 0.1, 1); gateGlow.position.set(0, 2.8, 0.7); gateG.add(gateGlow);
       const pk = new THREE.Mesh(new THREE.BoxGeometry(5.8, 6.4, 1.8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.y = 3.2; pk.userData.key = 'gate'; gateG.add(pk); picks.push(pk);
       solids.push({ x: p.x, z: p.z, hw: 3.2, hd: 1.1, c: pl.c, s: pl.s, gate: true }); return;
+    }
+    if (FOREST[p.type]) {
+      B.push(p.x, pl.y, p.z, pl.ry); const top = forestBuilding(B, p.type, wn); wn += 2; B.pop(); const [fw, fd] = FOREST[p.type];
+      if (p.type === 'treehouse' || p.type === 'bigtree') solidDot(p.x, p.z, p.type === 'bigtree' ? 3.6 : 1.7); else solidRect(p.x, p.z, fw / 2 + 0.4, fd / 2 + 0.4, pl.ry);
+      if (p.type === 'mill') { const wheel = millWheel = new THREE.Group(); const [wx, wz] = fromPlace(pl, 3.6, 0); wheel.position.set(wx, pl.y + 1.5, wz); wheel.rotation.y = pl.ry; const WB = makeBatch(matOf); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; WB.box(LOG, 0.16, 3.6, 0.5, 0, 0, 0, 0, a); WB.box(LOG_D, 0.9, 0.12, 0.8, 0, Math.cos(a) * 1.75, Math.sin(a) * 1.75, 0, a); } WB.cyl(LOG_D, 0.3, 0.3, 1.2, 8, 0, 0, 0, 0, Math.PI / 2); WB.build(wheel); wheel.children.forEach((c) => { c.matrixAutoUpdate = false; }); scene.add(wheel); }
+      if (p.type === 'bigtree') {      // 숲의 등불: 어미나무 가지에 걸린 큰 종이 등 — 밝기는 광장 등불과 같은 값을 쓴다
+        const [lx, lz] = fromPlace(pl, 0, 5.4), ly = pl.y + 5.2; LC = { x: lx, z: lz, lim: 5.4 };
+        const lg = new THREE.Group(); lg.position.set(lx, ly, lz); scene.add(lg); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 1.7, 10), orbM); lg.add(body);
+        [0.95, -0.95].forEach((y) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 10), toon(LOG_D)); c.position.y = y; lg.add(c); }); const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), toon(LOG_D)); rope.position.y = 2.1; lg.add(rope);
+        lamp2 = new THREE.PointLight(0xffc56b, 0, 60, 1.6); lamp2.position.set(lx, ly, lz); scene.add(lamp2); glow2 = glowSprite(texGlow); glow2.position.set(lx, ly, lz); scene.add(glow2);
+        addPick0('lantern', lx, pl.y, lz, 2.6, 8);
+      }
+      if (p.label) { const lb = textSprite(p.label, { h: 0.66, bg: 'rgba(251,247,238,.94)', fg: '#22262E' }); lb.position.set(p.x, pl.y + top + 0.9, p.z); scene.add(lb); labels.push(lb); }
+      return;
     }
     B.push(p.x, pl.y, p.z, pl.ry); const top = building(B, p.type, wn, pl.lift); wn += 2; B.pop();
     { const tw = p.type === 'tower', sx = p.type === 'shop' ? -1.6 : p.type === 'workshop' ? -1.5 : 0, hw = pad[0] / 2, hd = pad[1] / 2, [bw, bd] = SIZE[p.type] || SIZE.hut;
@@ -426,7 +495,8 @@ export function createVillage(canvas, stage, opt) {
     B.push(cx, y, cz, ry); B.box('stone', len, 2.6, 0.6, 0, -0.2, 0); B.box(TILE, len + 0.2, 0.18, 1, 0, 1.16, 0); B.box(TILE_D, len + 0.1, 0.16, 0.46, 0, 1.3, 0); B.pop(); solidRect(cx, cz, len / 2, 0.45, ry);
   });
   (L.jars || []).forEach(([x, z, k]) => { B.push(x, gy(x, z), z, 0); jar(B, 0, 0, k || 1); B.pop(); solidDot(x, z, 0.5 * (k || 1)); });
-  (L.blossoms || []).forEach(([x, z], i) => { blossom(B, x, gy(x, z), z, i); solidDot(x, z, 0.6); });
+  (L.blossoms || []).forEach(([x, z], i) => { treeNear(B, x, gy(x, z), z, i); solidDot(x, z, 0.6); });
+  (L.oaks || []).forEach(([x, z], i) => { oak(B, x, gy(x, z), z, i + 2); solidDot(x, z, 0.9); });
   (L.rocks || []).forEach(([x, z, k]) => { B.ball(0x8d8679, k || 0.7, x, gy(x, z) + 0.1, z, 1.3, 0.7, 1); solidDot(x, z, (k || 0.7) * 1.1); });
   const lampAt = (x, z, ry, n) => { B.push(x, gy(x, z), z, ry); B.cyl(WOOD, 0.08, 0.1, 2.5, 6, 0, 1.25, 0); B.box(WOOD, 0.9, 0.08, 0.08, 0.36, 2.4, 0); B.cyl(WOOD_D, 0.015, 0.015, 0.3, 4, 0.7, 2.25, 0); B.box('lamp' + (n % 3), 0.34, 0.44, 0.34, 0.7, 1.9, 0); B.box(TILE_D, 0.44, 0.07, 0.44, 0.7, 2.15, 0); B.box(WOOD_D, 0.38, 0.05, 0.38, 0.7, 1.66, 0); B.pop(); solidDot(x, z, 0.3); };
   (L.lamps || []).forEach(([x, z, r], i) => lampAt(x, z, THREE.MathUtils.degToRad(r || 0), i));
@@ -437,20 +507,31 @@ export function createVillage(canvas, stage, opt) {
   /** 걸을 수 있는 둘레 안으로 끌어온다 (구역마다 다르다) */
   const BD = L.bound || { rx: 24, rz: 24, cx: 0, cz: 0 };
   function bound(x, z) {
-    if (TR === 'pass') { z = Math.max(-33, Math.min(21, z)); const cx = 7 * Math.sin(z * 0.11); return [Math.max(cx - 6.3, Math.min(cx + 6.3, x)), z]; }
+    if (TR === 'pass') { z = Math.max(-33, Math.min(21, z)); const cx = FLIP * 7 * Math.sin(z * 0.11); return [Math.max(cx - 6.3, Math.min(cx + 6.3, x)), z]; }
     const e = ((x - BD.cx) / BD.rx) ** 2 + ((z - BD.cz) / BD.rz) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); x = BD.cx + (x - BD.cx) * k; z = BD.cz + (z - BD.cz) * k; } return [x, z];
   }
   if (!CENTER) {      // 숲: 걷는 곳 바깥을 두른다(물속은 빼고). 고갯길은 길 따라 벚나무
-    for (let i = 0; i < 230; i++) { const x = (R() - 0.5) * 92, z = (R() - 0.5) * 92, [bx, bz] = bound(x, z), d = Math.hypot(bx - x, bz - z); if (d < 1.5 || gy(x, z) < WATER_Y + 0.4 || Math.hypot(x - (L.start || [0, 0])[0], z - (L.start || [0, 0])[1]) < 11) continue; if (TR === 'pass' && d < 7 && i % 2) blossom(B, x, gy(x, z) - 0.1, z, i); else pine(B, x, gy(x, z) - 0.1, z, i); }
+    for (let i = 0; i < 230; i++) { const x = (R() - 0.5) * 92, z = (R() - 0.5) * 92, [bx, bz] = bound(x, z), d = Math.hypot(bx - x, bz - z); if (d < (TH === 'forest' ? 3.6 : 1.5) || gy(x, z) < WATER_Y + 0.4 || Math.hypot(x - (L.start || [0, 0])[0], z - (L.start || [0, 0])[1]) < 11) continue; if (TR === 'pass' && d < 7 && i % 2) treeNear(B, x, gy(x, z) - 0.1, z, i); else treeFar(B, x, gy(x, z) - 0.1, z, i); }
   }
   const inWalk = (x, z) => (x / 30.5) ** 2 + ((z + 4.5) / 27.5) ** 2 < 1;
   for (let i = 0; i < (CENTER ? 150 : 0); i++) { const a = R() * Math.PI * 2, r = 30 + R() * 16, x = Math.cos(a) * r * 1.02, z = Math.sin(a) * r * 0.92 - 3; if (inWalk(x * 0.94, z * 0.94) || (z > 19 && z < 34) || Math.abs(x) > 46 || Math.abs(z) > 46) continue; pine(B, x, gy(x, z) - 0.1, z, i); }
-  for (let i = 0; i < 70; i++) { const a = R() * Math.PI * 2, r = 48 + R() * 28, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 18 && z < 35) continue; pine(B, x, gy(x, z) - 0.2, z, i + 1); }
+  for (let i = 0; i < 70; i++) { const a = R() * Math.PI * 2, r = 48 + R() * 28, x = Math.cos(a) * r, z = Math.sin(a) * r; if (CENTER && z > 18 && z < 35) continue; if (gy(x, z) < WATER_Y + 0.4) continue; treeFar(B, x, gy(x, z) - 0.2, z, i + 1); }
   for (let i = 0; i < (CENTER ? 26 : 0); i++) { const x = -44 + i * 3.5 + R() * 2, z = 35 + R() * 8; if (Math.abs(x - BR.x) > 3) pine(B, x, gy(x, z) - 0.1, z, i + 3); }
   /* ---------- 구역 소품 · 나가는 길 · 찾을 것 · 석등 터 ---------- */
+  const shafts = []; let shaftT = null; const shaftTex = () => shaftT || (shaftT = canvasTex(32, 128, (c) => { const g = c.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,244,190,0)'); g.addColorStop(0.25, 'rgba(255,244,190,.5)'); g.addColorStop(1, 'rgba(255,244,190,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 128); const h2 = c.createLinearGradient(0, 0, 32, 0); h2.addColorStop(0, 'rgba(0,0,0,1)'); h2.addColorStop(0.5, 'rgba(0,0,0,0)'); h2.addColorStop(1, 'rgba(0,0,0,1)'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = h2; c.fillRect(0, 0, 32, 128); }));      // 나무 사이로 드는 빛줄기
   const things = {};      // 말 걸 수 있는 것들(사람 빼고): {x, z, lim(닿는 거리), on()(지금 있는가)}
   const addPick = (key, x, y, z, r, hh) => { const pk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(x, y + hh / 2, z); pk.userData.key = key; scene.add(pk); picks.push(pk); return pk; };
-  decks.forEach((d) => { const w = d.x1 - d.x0, dd = d.z1 - d.z0, n = Math.max(2, Math.round(w / 0.9)); for (let i = 0; i < n; i++) B.box(i % 2 ? 0x7a5236 : 0x8a5f40, w / n + 0.04, 0.16, dd, d.x0 + ((i + 0.5) / n) * w, d.y - 0.08, (d.z0 + d.z1) / 2); for (let i = 0; i <= n; i += 3) [d.z0 + 0.15, d.z1 - 0.15].forEach((z) => B.cyl(WOOD_D, 0.14, 0.14, 2.6, 6, d.x0 + (i / n) * w, d.y - 1.1, z)); });
+  const whenG = {};      // 상태(예: bridge)가 켜져야 보이는 널판 묶음
+  decks.forEach((d) => {
+    if (d.when) {          // 끊어진 다리: 양 끝 기둥과 첫 널판은 늘 있고, 가운데는 다리가 놓이면 나타난다
+      const w = d.x1 - d.x0, zc = (d.z0 + d.z1) / 2, dd = d.z1 - d.z0, G = new THREE.Group(), GB = makeBatch(matOf), n = Math.round(w / 0.8); G.visible = false; scene.add(G); (whenG[d.when] = whenG[d.when] || []).push(G);
+      for (let i = 0; i < n; i++) { const x = d.x0 + ((i + 0.5) / n) * w, arch = Math.sin(((i + 0.5) / n) * Math.PI) * 0.35, edge = i < 2 || i >= n - 2; (edge ? B : GB).box(i % 2 ? 0x8a5f40 : 0x9a6c4a, w / n + 0.04, 0.16, dd, x, d.y - 0.08 + (edge ? 0 : arch), zc); }
+      [d.x0 + 0.2, d.x1 - 0.2].forEach((x) => [d.z0, d.z1].forEach((z) => { B.cyl(LOG_D, 0.16, 0.18, 1.7, 7, x, d.y + 0.5, z); B.ball(0xf2a93b, 0.16, x, d.y + 1.45, z); }));
+      [d.z0, d.z1].forEach((z) => { for (let i = 2; i < n - 2; i += 2) GB.box(LOG_D, 0.1, 0.9, 0.1, d.x0 + ((i + 0.5) / n) * w, d.y + 0.5 + Math.sin(((i + 0.5) / n) * Math.PI) * 0.35, z); GB.box(LOG_D, w - 3, 0.08, 0.08, (d.x0 + d.x1) / 2, d.y + 1.2, z); });
+      GB.build(G); return;
+    }
+    const w = d.x1 - d.x0, dd = d.z1 - d.z0, n = Math.max(2, Math.round(w / 0.9)); for (let i = 0; i < n; i++) B.box(i % 2 ? 0x7a5236 : 0x8a5f40, w / n + 0.04, 0.16, dd, d.x0 + ((i + 0.5) / n) * w, d.y - 0.08, (d.z0 + d.z1) / 2); for (let i = 0; i <= n; i += 3) [d.z0 + 0.15, d.z1 - 0.15].forEach((z) => B.cyl(WOOD_D, 0.14, 0.14, 2.6, 6, d.x0 + (i / n) * w, d.y - 1.1, z));
+  });
   (L.props || []).forEach(([type, x, z, r, k]) => {
     const y = Math.max(gy(x, z), type === 'boat' ? WATER_Y : -9), ry = THREE.MathUtils.degToRad(r || 0); k = k || 1; B.push(x, y, z, ry);
     if (type === 'boat') { B.box(0x7a5236, 1.5, 0.5, 4.2, 0, 0.15, 0); B.box(0x5e4230, 1.7, 0.14, 4.4, 0, 0.44, 0); B.box(0x8a5f40, 1.2, 0.1, 0.4, 0, 0.5, -0.8); B.cyl(WOOD_D, 0.05, 0.05, 3.4, 5, 0.9, 0.7, 0.3, 1.2); }
@@ -459,8 +540,11 @@ export function createVillage(canvas, stage, opt) {
     else if (type === 'altar') { B.box('stone', 3.2, 0.5, 3.2, 0, 0.25, 0); B.box('stone', 2.2, 0.5, 2.2, 0, 0.75, 0); B.box(0x8d8679, 1.2, 0.9, 1.2, 0, 1.45, 0); B.box(TILE, 1.7, 0.16, 1.7, 0, 1.98, 0); }
     else if (type === 'crate') { B.box(0x8a6a4a, 0.9 * k, 0.8 * k, 0.9 * k, 0, 0.4 * k, 0); B.box(WOOD_D, 0.96 * k, 0.1, 0.96 * k, 0, 0.8 * k, 0); }
     else if (type === 'stump') { B.cyl(0x6a4a34, 0.5 * k, 0.6 * k, 0.6, 9, 0, 0.3, 0); B.cyl(0xc9a878, 0.46 * k, 0.46 * k, 0.04, 9, 0, 0.61, 0); }
+    else if (type === 'mushroom') { [[0, 0, 1], [0.5, 0.3, 0.7], [-0.4, 0.4, 0.55]].forEach(([a, b, m], i) => { B.cyl(0xf3ead6, 0.1 * m * k, 0.13 * m * k, 0.5 * m * k, 6, a * k, 0.25 * m * k, b * k); B.ball([0xd9564a, 0xe8a23b, 0xd9564a][i], 0.34 * m * k, a * k, 0.52 * m * k, b * k, 1, 0.6, 1); }); }
+    else if (type === 'log') { B.cyl(0x6b4a34, 0.42 * k, 0.48 * k, 3.4 * k, 8, 0, 0.42 * k, 0, 0, Math.PI / 2); B.cyl(0xc9a878, 0.4 * k, 0.4 * k, 0.04, 8, 1.72 * k, 0.42 * k, 0, 0, Math.PI / 2); B.ball(0x63b064, 0.3 * k, -0.6 * k, 0.8 * k, 0.1, 1.6, 0.4, 1); }
+    else if (type === 'shaft') { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: shaftTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, rotation: 0.22 })); sp.position.set(x, y + 9 * k, z); sp.scale.set(5 * k, 20 * k, 1); scene.add(sp); shafts.push(sp); }
     else if (type === 'ruinwall') { B.box('stone', 3.6 * k, 1.5, 0.6, 0, 0.6, 0); B.box('stone', 1.4, 0.8, 0.6, -1.1 * k, 1.7, 0); B.box(0x8d8679, 0.9, 0.4, 0.7, 1.6 * k, 0.2, 0.9, 0.5); }
-    B.pop(); if (type !== 'reeds' && type !== 'steps') solidDot(x, z, type === 'boat' ? 1.3 : type === 'altar' ? 2.1 : type === 'ruinwall' ? 1.6 * k : 0.6 * k);
+    B.pop(); if (type !== 'reeds' && type !== 'steps' && type !== 'shaft' && type !== 'mushroom') solidDot(x, z, type === 'boat' ? 1.3 : type === 'altar' ? 2.1 : type === 'ruinwall' ? 1.6 * k : 0.6 * k);
   });
   // 나가는 길: 길 양쪽 돌탑 + 나무 길잡이 팻말 + 이름표. 아직 안 열린 길은 안개가 막고 있다
   const exitsV = {};
@@ -500,14 +584,14 @@ export function createVillage(canvas, stage, opt) {
   Object.keys(stage.npcs || {}).forEach((k) => {
     const n = stage.npcs[k]; let x, z, y, ry, sx, sz; if ((n.area || 'town') !== AREA) return;
     if (n.on && PL[n.on]) { const pl = PL[n.on]; [x, z] = fromPlace(pl, n.l[0], n.l[1]); y = n.up != null ? pl.y + n.up : gy(x, z); ry = pl.ry + THREE.MathUtils.degToRad(n.turn || 0); [sx, sz] = n.stand ? fromPlace(pl, n.stand[0], n.stand[1]) : fromPlace(pl, n.l[0], n.l[1] + 2); }
-    else if (n.pos) { x = n.pos[0]; z = n.pos[1]; y = gy(x, z); ry = Math.atan2(-x, -z); const d = Math.hypot(x, z) || 1; sx = x - (x / d) * 2; sz = z - (z / d) * 2; }
+    else if (n.pos) { x = n.pos[0]; z = n.pos[1]; y = walkY(x, z); const d = Math.hypot(x, z) || 1; if (n.stand) { sx = n.stand[0]; sz = n.stand[1]; } else { sx = x - (x / d) * 2; sz = z - (z / d) * 2; } ry = Math.atan2(sx - x, sz - z); }
     else return;
     const c = makeChar(n.ch || 1, 12); c.bib.visible = false; c.root.scale.setScalar(1.25); c.root.position.set(x, y, z); c.root.rotation.y = ry; scene.add(c.root);
     const tag = textSprite(n.name, { h: 0.52 }); tag.position.set(x, y + 2.8, z); scene.add(tag);
     const mark = markSprite(); mark.position.set(x, y + 3.7, z); mark.visible = false; scene.add(mark);
     const pk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(x, y + 1.6, z); pk.userData.key = k; scene.add(pk); picks.push(pk);
     solidDot(x, z, 0.75);
-    npcs[k] = { c, mark, tag, x, z, y, sx, sz };
+    npcs[k] = { c, mark, tag, x, z, y, sx, sz, far: !!(n.pos && n.stand) };
   });
   const sleepZ = textSprite('z Z', { h: 0.5, bg: 'rgba(0,0,0,0)', fg: '#cfd8ff' });      // 촌장 할머니는 처음에 잠들어 있다
   if (npcs[ELDER]) { sleepZ.position.set(npcs[ELDER].x + 0.6, npcs[ELDER].y + 3.1, npcs[ELDER].z); scene.add(sleepZ); }
@@ -538,11 +622,13 @@ export function createVillage(canvas, stage, opt) {
     if (gateG) gateG.visible = !!st.gate;
     Object.keys(exitsV).forEach((k) => { const e = exitsV[k], on = !!(st.exits || {})[k]; e.open.visible = e.glow.visible = on; e.shut.visible = e.fog.visible = !on; });
     Object.keys(findsV).forEach((k) => { findsV[k].g.visible = !(st.found || {})[k]; });
+    if (Object.keys(whenG).some((k) => dyn[k] !== !!st[k]) || !!st.gate !== gateWas) { gridOk = null; gateWas = !!st.gate; }      // 다리·문이 생기면 길을 다시 센다
+    Object.keys(whenG).forEach((k) => { dyn[k] = !!st[k]; whenG[k].forEach((g) => { g.visible = !!st[k]; }); });
     if (npcs[ELDER]) { const c = npcs[ELDER].c; c.eyes.visible = !!st.lit; c.sleep.visible = !st.lit; sleepZ.visible = !st.lit; }
   }
   setState({});
-  const SKY = { top: [C(0x151c44), C(0x3c4f9a)], mid: [C(0x4b3876), C(0xb98bb8)], hor: [C(0xc9704f), C(0xffc98f)] }, tmp = C(0), tmp2 = C(0);
-  const GND_N = C(0x7486c4), WHITE = C(0xffffff), WAT = [C(0x2c4a86), C(0x58b4c4)], MT = [C(0x2b2a5c), C(0x5d6f9e)];
+  const SKY = TH === 'forest' ? { top: [C(0x12283e), C(0x4a9bd0)], mid: [C(0x24545a), C(0xa6dcc6)], hor: [C(0x6f9a5a), C(0xfff0b8)] } : { top: [C(0x151c44), C(0x3c4f9a)], mid: [C(0x4b3876), C(0xb98bb8)], hor: [C(0xc9704f), C(0xffc98f)] }, tmp = C(0), tmp2 = C(0);
+  const GND_N = C(0x7486c4), WHITE = C(0xffffff), WAT = [C(0x2c4a86), C(0x58b4c4)], MT = TH === 'forest' ? [C(0x1c423f), C(0x5a9a80)] : [C(0x2b2a5c), C(0x5d6f9e)];
   function applyLook(dt) {
     st.p += (st.tp - st.p) * Math.min(1, dt * 1.5);
     const p = st.lit ? 1 : st.p;
@@ -553,7 +639,8 @@ export function createVillage(canvas, stage, opt) {
     hemi.intensity = 1.25 + p * 0.6; hemi.color.setRGB(0.56 + p * 0.44, 0.65 + p * 0.3, 0.85 + p * 0.1); sun.intensity = 0.6 + p * 1.1;
     groundM.color.copy(GND_N).lerp(WHITE, p * 0.9); farM.color.copy(tmp2.set(0x5f8a52)).multiply(groundM.color); waterM.color.copy(WAT[0]).lerp(WAT[1], p);
     orbM.color.setRGB(0.5 + p * 0.5, 0.42 + p * 0.5, 0.28 + p * 0.3, THREE.SRGBColorSpace);
-    lamp.intensity = 5 + p * 38; const gs = 3.2 + p * 9; lampGlow.scale.set(gs, gs, 1); lampGlow.material.opacity = 0.35 + p * 0.5;
+    lamp.intensity = 5 + p * 38; if (lamp2) { lamp2.intensity = 8 + p * 46; const g2 = 3.4 + p * 8; glow2.scale.set(g2, g2, 1); glow2.material.opacity = 0.4 + p * 0.5; }
+    shafts.forEach((sp, i) => { sp.material.opacity = 0.1 + p * 0.3 + Math.sin(t * 0.6 + i) * 0.04; }); const gs = 3.2 + p * 9; lampGlow.scale.set(gs, gs, 1); lampGlow.material.opacity = 0.35 + p * 0.5;
     fireLight.intensity = 9 + p * 26 + Math.sin(t * 9) * 1.5; const fs = 3 + p * 3; fireGlow.scale.set(fs, fs, 1); fireGlow.material.opacity = 0.5 + p * 0.3;
     const step = Math.floor(p * 4 + 0.001);
     for (let i = 0; i < 4; i++) if (mats['win' + i]) mats['win' + i].color.setHex(step > i ? PAPER_ON : PAPER_OFF);
@@ -595,11 +682,33 @@ export function createVillage(canvas, stage, opt) {
     [x, z] = collide(ox, nz); if (ok(x, z) && Math.abs(z - oz) > 1e-4) return [x, z];
     return [ox, oz];
   }
-  const blocked = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5); let py = walkY(x0, z0); for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, [cx, cz] = collide(x, z), y = walkY(x, z); if (Math.hypot(cx - x, cz - z) > 0.08 || Math.abs(y - py) > STEP) return true; py = y; } return false; };
+  const blocked = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5); let py = walkY(x0, z0); for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, [cx, cz] = collide(x, z), y = walkY(x, z); if (Math.hypot(cx - x, cz - z) > 0.08 || Math.abs(y - py) > STEP || (!CENTER && y <= WATER_Y + 0.1)) return true; py = y; } return false; };
+  /* 길 찾기: 걷는 곳을 1.5m 칸으로 나눠 A* 로 찾고, 곧게 갈 수 있는 칸은 건너뛴다. 칸이 걸을 수 있는지는 처음 물을 때 한 번만 센다 */
+  const GN = 64, GC = 1.5, G0 = -48;      // 0 모름 · 1 걸을 수 있음 · 2 막힘
+  const cellOf = (v) => Math.max(0, Math.min(GN - 1, Math.floor((v - G0) / GC))), cen = (i) => G0 + (i + 0.5) * GC;
+  const okCell = (i, j) => { if (!gridOk) gridOk = new Int8Array(GN * GN); const k = j * GN + i; if (!gridOk[k]) { const x = cen(i), z = cen(j), [cx, cz] = collide(x, z); gridOk[k] = Math.hypot(cx - x, cz - z) < 0.3 && (CENTER || Math.min(walkY(x, z), walkY(x + 0.6, z), walkY(x - 0.6, z), walkY(x, z + 0.6), walkY(x, z - 0.6)) > WATER_Y + 0.3) ? 1 : 2; } return gridOk[k] === 1; };
+  const stepOk = (i, j, a, b) => okCell(a, b) && Math.abs(walkY(cen(i), cen(j)) - walkY(cen(a), cen(b))) <= 0.95 && (i === a || j === b || (okCell(a, j) && okCell(i, b)));
+  function findPath(tx, tz) {
+    let si = cellOf(P.x), sj = cellOf(P.z), ti = cellOf(tx), tj = cellOf(tz);
+    const nearOk = (i, j) => { if (okCell(i, j)) return [i, j]; for (let r = 1; r <= 2; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < GN && z < GN && okCell(x, z)) return [x, z]; } return null; };
+    const S0 = nearOk(si, sj), T0 = nearOk(ti, tj); if (!S0 || !T0) return null; [si, sj] = S0; [ti, tj] = T0;
+    const g = new Float32Array(GN * GN).fill(1e9), from = new Int32Array(GN * GN).fill(-1), open = [[0, si, sj]]; g[sj * GN + si] = 0; let found = false, guard = 0;
+    while (open.length && guard++ < 6000) {
+      let bi = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[bi][0]) bi = k; const [, i, j] = open.splice(bi, 1)[0];
+      if (i === ti && j === tj) { found = true; break; }
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= GN || z >= GN || !stepOk(i, j, x, z)) continue; const ng = g[j * GN + i] + (a && b ? 1.41 : 1); if (ng < g[z * GN + x]) { g[z * GN + x] = ng; from[z * GN + x] = j * GN + i; open.push([ng + Math.hypot(ti - x, tj - z), x, z]); } }
+    }
+    if (!found) return null;
+    const cells = []; for (let k = tj * GN + ti; k >= 0 && k !== sj * GN + si; k = from[k]) cells.push([cen(k % GN), cen(Math.floor(k / GN))]); cells.reverse(); cells.push([tx, tz]);
+    const way = []; let px = P.x, pz = P.z, idx = 0;      // 곧게 갈 수 있는 데까지 건너뛴다
+    while (idx < cells.length) { let far = idx; for (let k = Math.min(cells.length - 1, idx + 14); k > idx; k--) if (!blocked(px, pz, cells[k][0], cells[k][1])) { far = k; break; } way.push(cells[far]); [px, pz] = cells[far]; idx = far + 1; }
+    return way;
+  }
   /** 걸어갈 길: 바로 갈 수 있으면 곧장, 건물에 막히면 광장을 거쳐서 */
   function route(tx, tz) {
     if (!blocked(P.x, P.z, tx, tz)) return [[tx, tz]];
-    if (TR === 'pass') { const way = [], dir = tz < P.z ? -1 : 1; for (let z = P.z + dir * 4; dir * (tz - z) > 3; z += dir * 4) way.push([7 * Math.sin(z * 0.11), z]); way.push([tx, tz]); return way; }      // 고갯길: 굽은 길 한가운데를 따라간다
+    if (TR === 'pass') { const way = [], dir = tz < P.z ? -1 : 1; for (let z = P.z + dir * 4; dir * (tz - z) > 3; z += dir * 4) way.push([FLIP * 7 * Math.sin(z * 0.11), z]); way.push([tx, tz]); return way; }      // 고갯길: 굽은 길 한가운데를 따라간다
+    { const way = findPath(tx, tz); if (way) return way; }      // 집·냇물·축대를 돌아가는 길
     if (!CENTER) return [[tx, tz]];
     const ring = (x, z) => { const d = Math.hypot(x, z) || 1; return [(x / d) * 8.2, (z / d) * 8.2]; }, way = [];
     const [ax, az] = ring(P.x, P.z), [bx, bz] = ring(tx, tz);
@@ -608,7 +717,7 @@ export function createVillage(canvas, stage, opt) {
     way.push([tx, tz]); return way;
   }
   const standPoint = (key) => {      // 누른 사람·건물 앞에 설 자리
-    if (key === 'lantern') { const a = Math.atan2(P.x - 1.2, P.z + 0.3); return [1.2 + Math.sin(a) * 5.2, -0.3 + Math.cos(a) * 5.2]; }
+    if (key === 'lantern' && LC) { const a = Math.atan2(P.x - LC.x, P.z - LC.z), r = LC.lim - 1; return [LC.x + Math.sin(a) * r, LC.z + Math.cos(a) * r]; }
     if (key === 'gate' && PL.gate) return fromPlace(PL.gate, 0, 3.8);
     if (npcs[key]) return [npcs[key].sx, npcs[key].sz];
     if (things[key]) { const th = things[key], d = Math.hypot(P.x - th.x, P.z - th.z) || 1, gap = Math.min(d, 1.5); return [th.x + ((P.x - th.x) / d) * gap, th.z + ((P.z - th.z) / d) * gap]; }
@@ -619,8 +728,8 @@ export function createVillage(canvas, stage, opt) {
   function nearest() {      // 가까이 있는 '말 걸 수 있는 것' 하나 (거리 ÷ 닿는 거리 가 가장 작은 것)
     let best = null, bs = 1;
     const chk = (key, x, z, lim) => { const s = Math.hypot(P.x - x, P.z - z) / lim; if (s < bs) { bs = s; best = key; } };
-    Object.keys(npcs).forEach((k) => { const n = npcs[k]; chk(k, (n.x + n.sx) / 2, (n.z + n.sz) / 2, 3.6); });
-    if (CENTER) chk('lantern', 1.2, -0.3, 6.2);
+    Object.keys(npcs).forEach((k) => { const n = npcs[k]; if (n.far) { chk(k, n.sx, n.sz, 2.8); chk(k, n.x, n.z, 2.8); } else chk(k, (n.x + n.sx) / 2, (n.z + n.sz) / 2, 3.6); });      // far: 건너편에 선 사람 — 말 거는 자리가 따로 있다
+    if (LC) chk('lantern', LC.x, LC.z, LC.lim);
     Object.keys(things).forEach((k) => { const th = things[k]; if (th.on()) chk(k, th.x, th.z, th.lim); });
     if (st.gate && PL.gate) chk('gate', PL.gate.p.x, PL.gate.p.z, 6);
     return best;
@@ -644,9 +753,7 @@ export function createVillage(canvas, stage, opt) {
     P.moving = Math.hypot(vx, vz) > 0.05;
     if (P.moving) {
       const sp = keys.shift ? 9 : 6.4, ox = P.x, oz = P.z, nx = P.x + vx * sp * dt, nz = P.z + vz * sp * dt, [cx, cz] = moveTo(ox, oz, nx, nz);
-      if (P.way.length && Math.hypot(cx - nx, cz - nz) > 0.01) {      // 가는 길이 막히면 옆으로 살짝 돌아간다
-        const [sx, sz] = moveTo(ox, oz, P.x - vz * sp * dt * 0.9 + vx * sp * dt * 0.4, P.z + vx * sp * dt * 0.9 + vz * sp * dt * 0.4); P.x = sx; P.z = sz;
-      } else { P.x = cx; P.z = cz; }
+      P.x = cx; P.z = cz;      // 막히면 물건에 밀려 미끄러진다(돌아가는 길은 findPath 가 미리 잡는다)
       if (P.way.length) {      // 한참 못 나아가면: 거의 다 왔으면 말을 걸고, 아니면 멈춘다(제자리걸음 방지)
         P.stuck = Math.hypot(P.x - ox, P.z - oz) < sp * dt * 0.25 ? P.stuck + dt : Math.max(0, P.stuck - dt);
         if (P.stuck > 1.4) { const [tx, tz] = P.way[P.way.length - 1], g = P.goal, ok = Math.hypot(tx - P.x, tz - P.z) < 5; P.way = []; P.goal = null; P.stuck = 0; if (g && ok && opt.onTalk) opt.onTalk(g); }
@@ -710,6 +817,7 @@ export function createVillage(canvas, stage, opt) {
     aFl.scale.y = 1 + Math.sin(t * 9) * 0.18;
     Object.keys(findsV).forEach((k) => { const f = findsV[k]; if (f.g.visible) { f.g.position.y = f.y + Math.sin(t * 2.2 + f.ph) * 0.14; f.g.rotation.y = t * 1.2 + f.ph; } });
     Object.keys(exitsV).forEach((k) => { const e = exitsV[k], near2 = cam.position.distanceTo(e.open.position) < 9; e.open.material.opacity = e.shut.material.opacity = near2 ? 0 : 1; });      // 이름표가 카메라 코앞이면 화면을 덮는다
+    if (millWheel) millWheel.rotateX(dt * (0.5 + st.p * 0.9));
     if (bell) bell.rotation.z = Math.sin(t * 1.3) * (0.03 + st.p * 0.16);
   }
   function frame(now) {
@@ -725,7 +833,7 @@ export function createVillage(canvas, stage, opt) {
     renderOnce(dt) { resize(); for (let i = 0; i < 40; i++) tick(dt || 0.05); renderer.render(scene, cam); },
     /** 살펴보기용(tools/village.html): 카메라를 한 자리에 세운다. 값을 안 주면 풀린다 */
     debugCam(a) { dbg = a || null; },
-    info: () => ({ P: { x: P.x, z: P.z, y: P.y }, npcs: Object.fromEntries(Object.keys(npcs).map((k) => [k, [npcs[k].x, npcs[k].z, npcs[k].sx, npcs[k].sz]])), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    info: () => ({ way: P.way, P: { x: P.x, z: P.z, y: P.y }, npcs: Object.fromEntries(Object.keys(npcs).map((k) => [k, [npcs[k].x, npcs[k].z, npcs[k].sx, npcs[k].sz]])), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     near: () => near,
     /** 살펴보기·시험용: 길잡이를 옮겨 놓기 / 그 자리로 곧장 걷게 하기 */
     put(x, z) { P.x = x; P.z = z; P.y = walkY(x, z); P.way = []; }, walkTo(x, z) { P.way = [[x, z]]; P.goal = null; P.stuck = 0; },

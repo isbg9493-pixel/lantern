@@ -49,8 +49,9 @@ el.addEventListener('input', (e) => { if (e.target.id) e.target.dataset.d = '1';
 const clearKept = (ids) => ids.forEach((id) => { const x = $(id); if (x) { x.value = ''; delete x.dataset.d; } });
 function startCard() {
   const n = activeStudents().length, start = nextSchool(), tg = defaultTarget(n, 5);
-  return '<div class="card"><h2>🏮 시작 마을 테스트 시작하기</h2><p class="muted">"불씨를 물려주는 한 주" — 등교일 5일 동안 반 전체가 등불 하나를 켭니다. 시작하면 학생 화면(index.html)에 마을이 열려요.</p>' +
-    '<div class="form-row" style="margin-top:14px"><label>시작하는 날<input type="date" id="stStart" value="' + start + '"></label><label>기간(등교일)<input type="number" id="stDays" min="1" max="20" value="5" style="width:110px"></label><label>등불 목표(불씨)<input type="number" id="stTarget" min="10" value="' + tg + '" style="width:130px"></label><button class="btn primary" id="stGo">시작하기</button></div>' +
+  const stOpts = WORLD.filter((w) => w.file).map((w) => '<option value="' + w.id + '">' + w.month + '월 · ' + esc(w.name) + ' (' + esc(w.virtue) + ')</option>').join('');
+  return '<div class="card"><h2>🏮 새 액트 시작하기</h2><div class="form-row"><label>어느 마을<select id="stStage">' + stOpts + '</select></label><span class="small muted" style="align-self:end">시작 마을은 5일 테스트판, 그 뒤 마을은 한 달(등교일 20일쯤)이 기본이에요. 기간을 바꾸면 이야기 다섯 장이 그 기간에 맞춰 나뉘어요.</span></div><p class="muted">"불씨를 물려주는 한 주" — 등교일 5일 동안 반 전체가 등불 하나를 켭니다. 시작하면 학생 화면(index.html)에 마을이 열려요.</p>' +
+    '<div class="form-row" style="margin-top:14px"><label>시작하는 날<input type="date" id="stStart" value="' + start + '"></label><label>기간(등교일)<input type="number" id="stDays" min="1" max="25" value="5" style="width:110px"></label><label>등불 목표(불씨)<input type="number" id="stTarget" min="10" value="' + tg + '" style="width:130px"></label><button class="btn primary" id="stGo">시작하기</button></div>' +
     '<p class="small muted" style="margin-top:10px">목표 기본값 = 학생 ' + n + '명 × 5일 × 하루 6개 × 60% (50 단위로 내림). 쉬는 날(주말·공휴일·체크보드에 넣은 쉬는 날)은 건너뜁니다.' + (n ? '' : ' <b style="color:var(--bad)">체크보드에 명단이 없어요.</b>') + '</p></div>' +
     (Object.keys(S.legacy || {}).length ? '<div class="card"><h2>지난 길잡이단이 남긴 편지 <small>' + Object.keys(S.legacy).length + '통</small></h2><p class="muted small">3월 원본을 시작하면 광장 게시판에 붙습니다.</p></div>' : '');
 }
@@ -115,10 +116,10 @@ function bind() {
   el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; store.set('ttab', tab); lastHtml = ''; render(); }));
   el.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => { pickDay = b.dataset.day; lastHtml = ''; render(); }));
   on('stGo', async () => {
-    const start = $('stStart').value, days = Math.max(1, Math.min(20, +$('stDays').value || 5)), target = Math.max(10, +$('stTarget').value || 0);
+    const start = $('stStart').value, days = Math.max(1, Math.min(25, +$('stDays').value || 5)), stageId = ($('stStage') || {}).value || 's01', target = Math.max(10, +$('stTarget').value || 0);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return toast('시작하는 날을 골라 주세요.');
     if (!(await ask(dayLabel(nextSchool(start)) + '부터 등교일 ' + days + '일 동안 진행할까요?\n목표는 불씨 ' + target + '개예요.', '시작하기'))) return;
-    try { await startStage({ stageId: 's01', start, days, target }); toast('시작 마을이 열렸어요!'); } catch (e) { console.warn(e); toast('저장하지 못했어요. 규칙이 게시됐는지 확인해 주세요.'); }
+    try { await startStage({ stageId, start, days, target }); toast('마을이 열렸어요!'); } catch (e) { console.warn(e); toast('저장하지 못했어요. 규칙이 게시됐는지 확인해 주세요.'); }
   });
   el.querySelectorAll('[data-tog]').forEach((b) => b.addEventListener('click', () => HUB.set('lantern/quests/' + b.dataset.tog + '/on', !S.quests[b.dataset.tog].on)));
   el.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => { if (await ask('이 퀘스트를 지울까요?\n학생들이 낸 기록은 불씨에서 빠져요.', '지우기', true)) HUB.remove('lantern/quests/' + b.dataset.del); }));

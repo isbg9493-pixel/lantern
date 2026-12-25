@@ -5,10 +5,11 @@
  * 계기교육·줄거리는 STORY.md 1부. 배경 그림은 assets/bg/ (달 번호).
  */
 import s01 from './s01.js';
+import s02 from './s02.js';
 
 export const WORLD = [
   { id: 's01', name: '시작 마을', virtue: '책임', month: 3, x: 0.128, y: 0.740, file: s01 },
-  { id: 's02', name: '새싹 숲', virtue: '존중', month: 4, x: 0.312, y: 0.795 },
+  { id: 's02', name: '새싹 숲', virtue: '존중', month: 4, x: 0.312, y: 0.795, file: s02 },
   { id: 's03', name: '감사 언덕', virtue: '감사', month: 5, x: 0.500, y: 0.740 },
   { id: 's04', name: '푸른 강', virtue: '절제', month: 6, x: 0.688, y: 0.795 },
   { id: 's05', name: '등대 곶', virtue: '성찰', month: 7, x: 0.875, y: 0.710 },

@@ -7,7 +7,7 @@
 import { createVillage } from '../js/village.js'; import { stageOf } from '../stages/index.js';
 const q = new URLSearchParams(location.search), st = stageOf(q.get('s') || 's01');
 const V = createVillage(document.getElementById('c'), st, { tv: !!q.get('tv'), area: q.get('a') || 'town', ch: 4, onTalk: (k) => console.log('talk', k), onNear: (k) => { window.__near = k; } });
-V.setGauge(Number(q.get('p') || 0)); V.setState({ marks: { hanul: 'todo', geul: 'todo' }, gate: !!q.get('gate'), gateOpen: !!q.get('open'), lit: !!q.get('lit'), pillars: [1, 0.6, 0.3, 0.1], exits: q.get('shut') ? {} : { town: true, river: true, pass: true, ruin: false, hill: true }, found: { fr2: true } });
+V.setGauge(Number(q.get('p') || 0)); V.setState({ marks: { hanul: 'todo', geul: 'todo' }, gate: !!q.get('gate'), gateOpen: !!q.get('open'), lit: !!q.get('lit'), pillars: [1, 0.6, 0.3, 0.1], exits: q.get('shut') ? {} : { town: true, river: true, pass: true, ruin: false, hill: true }, found: { fr2: true }, bridge: !!q.get('bridge') });
 if (q.get('cam')) V.debugCam(q.get('cam').split(',').map(Number));
 window.V = V; if (q.get('still')) { V.renderOnce(0.05); V.renderOnce(0.05); window.__ready = true; } else V.start();
 </script></body></html>

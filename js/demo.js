@@ -28,7 +28,8 @@ function render() {
     '<div class="card"><h2>화면 열기 <small>새 탭</small></h2><div class="form-row"><label>내가 해 볼 학생<select id="dMe">' + who + '</select></label><a class="btn primary" id="dStu" target="_blank" rel="noopener" href="index.html?demo=1&as=' + me + '">🧒 학생 화면</a><a class="btn ghost" target="_blank" rel="noopener" href="tv.html?demo=1&as=t">📺 교실 화면</a><a class="btn ghost" target="_blank" rel="noopener" href="teacher.html?demo=1&as=t">🧑‍🏫 교사 화면</a></div></div>';
   const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => { if (!busy) fn(); }); };
   $('dMe').addEventListener('change', (e) => { me = e.target.value; $('dStu').href = 'index.html?demo=1&as=' + me; });
-  on('dStart', async () => { await startStage({ stageId: 's01', start: HUB.today(), days: 5, target: 300 }); toast('시작 마을이 열렸어요. 학생 화면을 열어 보세요.'); });
+  on('dStart', async () => { const sid = new URLSearchParams(location.search).get('stage') || 's01';      // demo.html?demo=1&stage=s02 → 그 액트로 시작
+    await startStage({ stageId: sid, start: HUB.today(), days: 5, target: 300 }); toast('마을이 열렸어요. 학생 화면을 열어 보세요.'); });
   on('dSim', simToday); on('dNext', nextDay); on('dAll', runAll);
   on('dReset', async () => { HUB.db.reset(); await wait(100); location.reload(); });
 }

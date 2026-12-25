@@ -8,7 +8,7 @@
  *   key = 마을 사람 키(hanul·geul…) | 'lantern' | 'gate'
  *
  * 2026-12-25 리모델링: 선생님이 준 3월 배경 그림(assets/bg/m03.webp)을 3D 로 옮겼다.
- *   - 땅에 높낮이가 있다(뒤로 갈수록 높아지는 언덕, 앞은 냇물과 나무다리). 집은 돌 축대 위에 앉고 돌계단으로 오른다.
+ *   - 땅에 높낮이가 있다(뒤로 갈수록 높아지는 언덕, 앞은 냇물과 나무다리). 집은 돌 축대 위에 앉고 돌계단으로 걸어 오른다(terr·walkY·moveTo — 계단으로만 오르내림).
  *   - 둥근 돌 광장(돌 무늬는 캔버스에 그린 그림 한 장) · 한가운데 돌 화톳불 · 그 옆 큰 등불 · 깃대 · 네 석등(우리 반 4원칙)
  *   - 처마 끝이 들린 기와지붕 · 창호 · 처마 밑 초롱 · 기와 얹은 돌담 · 장독 · 벚나무 · 먼 산 · 노을 하늘 · 별 · 잊음안개
  *   - 건물·사람 자리는 스테이지 파일(stages/sNN.js 의 places·npcs·layout)이 정한다. 마을마다 다르게 놓는다.
@@ -236,7 +236,18 @@ export function createVillage(canvas, stage, opt) {
     return h * (1 - rv) - 1.25 * rv + 1.1 * sm((z - 33) / 6);
   }
   const deckY = (z) => 0.05 + 1.15 * Math.sin(Math.PI * Math.max(0, Math.min(1, (z - BR.z0) / (BR.z1 - BR.z0))));
-  const walkY = (x, z) => (Math.abs(x - BR.x) < 1.5 && z > BR.z0 && z < BR.z1 ? Math.max(gy(x, z), deckY(z)) : gy(x, z));
+  /* 축대와 돌계단: 걸어서 오를 수 있다. 계단으로만 오르내리고(한 걸음에 0.55 넘게 높아지거나 낮아지면 막힘), 집 몸채는 못 들어간다 */
+  const terr = [];      // {x, z, c, s, hw, hd, top(위 면 높이), sx(계단 가운데), sw(계단 반 너비)}
+  function terrY(x, z) {
+    let best = -99;
+    for (const t of terr) {
+      const dx = x - t.x, dz = z - t.z, lx = dx * t.c - dz * t.s, lz = dx * t.s + dz * t.c;
+      if (Math.abs(lx) <= t.hw && Math.abs(lz) <= t.hd) best = Math.max(best, t.top);
+      else if (Math.abs(lx - t.sx) <= t.sw && lz > t.hd && lz < t.hd + 6) best = Math.max(best, t.top - Math.max(0, lz - t.hd - 0.25) * 0.6);
+    }
+    return best;
+  }
+  const walkY = (x, z) => { const g = Math.abs(x - BR.x) < 1.5 && z > BR.z0 && z < BR.z1 ? Math.max(gy(x, z), deckY(z)) : gy(x, z); return terr.length ? Math.max(g, terrY(x, z)) : g; };
 
   /* ---------- 재질 ---------- */
   const texTile = tileTex(), texStone = stoneTex(), texLat = latticeTex(), mats = {};
@@ -373,7 +384,13 @@ export function createVillage(canvas, stage, opt) {
       solids.push({ x: p.x, z: p.z, hw: 3.2, hd: 1.1, c: pl.c, s: pl.s, gate: true }); return;
     }
     B.push(p.x, pl.y, p.z, pl.ry); const top = building(B, p.type, wn, pl.lift); wn += 2; B.pop();
-    solidRect(p.x, p.z, pad[0] / 2 + 0.1, pad[1] / 2 + 0.1, pl.ry);
+    { const tw = p.type === 'tower', sx = p.type === 'shop' ? -1.6 : p.type === 'workshop' ? -1.5 : 0, hw = pad[0] / 2, hd = pad[1] / 2, [bw, bd] = SIZE[p.type] || SIZE.hut;
+      terr.push({ x: p.x, z: p.z, c: pl.c, s: pl.s, hw, hd, top: pl.y + (tw ? 0.5 : 0), sx, sw: tw ? 1.2 : 1.3 });
+      if (tw) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const [x, z] = fromPlace(pl, a * 1.7, b * 1.7); solidDot(x, z, 0.3); });      // 종각은 기둥 사이로 들어가 종 밑에 설 수 있다
+      else {
+        const [bx, bz] = fromPlace(pl, 0, -0.3); solidRect(bx, bz, bw / 2 + 0.35, bd / 2 + 0.35, pl.ry);                                              // 집 몸채
+        [-1, 1].forEach((sd) => { const x0 = sx + sd * 1.7, x1 = sd * (hw - 0.3), len = Math.abs(x1 - x0); if (len < 1) return; const [wx, wz] = fromPlace(pl, (x0 + x1) / 2, hd - 0.3); solidRect(wx, wz, len / 2, 0.1, pl.ry); });   // 축대 앞 낮은 담
+      } }
     if (p.type === 'tower') { bell = new THREE.Group(); bell.position.set(p.x, pl.y + 4.3, p.z); bell.rotation.y = pl.ry; const bm = toon(0xb98a3a), b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 1.7, 14), bm); b1.position.y = -1.15; bell.add(b1); const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.99, 0.99, 0.14, 14), toon(0x8a6424)); b2.position.y = -2; bell.add(b2); scene.add(bell); }
     if (p.label) { const lb = textSprite(p.label, { h: 0.66, bg: 'rgba(251,247,238,.94)', fg: '#22262E' }); lb.position.set(p.x, pl.y + top + 0.9, p.z); scene.add(lb); labels.push(lb); }
   });
@@ -410,7 +427,7 @@ export function createVillage(canvas, stage, opt) {
     const tag = textSprite(n.name, { h: 0.52 }); tag.position.set(x, y + 2.8, z); scene.add(tag);
     const mark = markSprite(); mark.position.set(x, y + 3.7, z); mark.visible = false; scene.add(mark);
     const pk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 3.2, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(x, y + 1.6, z); pk.userData.key = k; scene.add(pk); picks.push(pk);
-    if (n.up == null) solidDot(x, z, 0.75);
+    solidDot(x, z, 0.75);
     npcs[k] = { c, mark, tag, x, z, y, sx, sz };
   });
   const sleepZ = textSprite('z Z', { h: 0.5, bg: 'rgba(0,0,0,0)', fg: '#cfd8ff' });      // 촌장 할머니는 처음에 잠들어 있다
@@ -481,12 +498,22 @@ export function createVillage(canvas, stage, opt) {
       if (Math.abs(lx) < hw && Math.abs(lz) < hd) { if (hw - Math.abs(lx) < hd - Math.abs(lz)) lx = (lx < 0 ? -1 : 1) * hw; else lz = (lz < 0 ? -1 : 1) * hd; x = s.x + lx * s.c + lz * s.s; z = s.z - lx * s.s + lz * s.c; }
     }
     // 마을 둘레: 솔숲 안쪽까지, 냇물은 다리 위로만
-    const e = (x / 30) ** 2 + ((z + 4.5) / 27) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); x *= k; z = (z + 4.5) * k - 4.5; }
+    const onBr = Math.abs(x - BR.x) < 1.5 && z > BR.z0 - 1.5;      // 다리 위는 둘레 밖이어도 걸을 수 있다
+    const e = onBr ? 0 : (x / 30) ** 2 + ((z + 4.5) / 27) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); x *= k; z = (z + 4.5) * k - 4.5; }
     if (z > BR.z0 - 0.3) { if (Math.abs(x - BR.x) < 1.5 && P.z > BR.z0 - 1.2) x = Math.max(BR.x - 1, Math.min(BR.x + 1, x)); else z = BR.z0 - 0.3; }
     if (z > BR.z0 + 5.5) z = BR.z0 + 5.5;
     return [x, z];
   }
-  const blocked = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.6); for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, [cx, cz] = collide(x, z); if (Math.hypot(cx - x, cz - z) > 0.08) return true; } return false; };
+  const STEP = 0.55;
+  /** (ox,oz) 에서 (nx,nz) 로 한 걸음: 물건에 밀리고, 축대 턱처럼 높이가 확 달라지면 옆으로 미끄러지거나 멈춘다 */
+  function moveTo(ox, oz, nx, nz) {
+    const y0 = walkY(ox, oz), ok = (x, z) => Math.abs(walkY(x, z) - y0) <= STEP;
+    let [x, z] = collide(nx, nz); if (ok(x, z)) return [x, z];
+    [x, z] = collide(nx, oz); if (ok(x, z) && Math.abs(x - ox) > 1e-4) return [x, z];
+    [x, z] = collide(ox, nz); if (ok(x, z) && Math.abs(z - oz) > 1e-4) return [x, z];
+    return [ox, oz];
+  }
+  const blocked = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.5); let py = walkY(x0, z0); for (let i = 1; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n, [cx, cz] = collide(x, z), y = walkY(x, z); if (Math.hypot(cx - x, cz - z) > 0.08 || Math.abs(y - py) > STEP) return true; py = y; } return false; };
   /** 걸어갈 길: 바로 갈 수 있으면 곧장, 건물에 막히면 광장을 거쳐서 */
   function route(tx, tz) {
     if (!blocked(P.x, P.z, tx, tz)) return [[tx, tz]];
@@ -530,9 +557,9 @@ export function createVillage(canvas, stage, opt) {
     }
     P.moving = Math.hypot(vx, vz) > 0.05;
     if (P.moving) {
-      const sp = keys.shift ? 9 : 6.4, ox = P.x, oz = P.z, nx = P.x + vx * sp * dt, nz = P.z + vz * sp * dt, [cx, cz] = collide(nx, nz);
+      const sp = keys.shift ? 9 : 6.4, ox = P.x, oz = P.z, nx = P.x + vx * sp * dt, nz = P.z + vz * sp * dt, [cx, cz] = moveTo(ox, oz, nx, nz);
       if (P.way.length && Math.hypot(cx - nx, cz - nz) > 0.01) {      // 가는 길이 막히면 옆으로 살짝 돌아간다
-        const [sx, sz] = collide(P.x - vz * sp * dt * 0.9 + vx * sp * dt * 0.4, P.z + vx * sp * dt * 0.9 + vz * sp * dt * 0.4); P.x = sx; P.z = sz;
+        const [sx, sz] = moveTo(ox, oz, P.x - vz * sp * dt * 0.9 + vx * sp * dt * 0.4, P.z + vx * sp * dt * 0.9 + vz * sp * dt * 0.4); P.x = sx; P.z = sz;
       } else { P.x = cx; P.z = cz; }
       if (P.way.length) {      // 한참 못 나아가면: 거의 다 왔으면 말을 걸고, 아니면 멈춘다(제자리걸음 방지)
         P.stuck = Math.hypot(P.x - ox, P.z - oz) < sp * dt * 0.25 ? P.stuck + dt : Math.max(0, P.stuck - dt);
@@ -550,7 +577,7 @@ export function createVillage(canvas, stage, opt) {
     if (dbg) { cam.position.set(dbg[0], dbg[1], dbg[2]); cam.lookAt(dbg[3], dbg[4], dbg[5]); sky.position.copy(cam.position); return; }
     if (opt.tv) { const a = t * 0.05 + 0.5; cam.position.set(Math.sin(a) * 40, 20, Math.cos(a) * 40); cam.lookAt(0, 3, 0); return; }   // 교실 화면: 지붕 위로 천천히 돈다
     const cx = P.x - Math.sin(camYaw) * Math.cos(camPitch) * camDist, cz = P.z - Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    const cy = Math.max(P.y + 1.6 + Math.sin(camPitch) * camDist, Math.max(gy(cx, cz), WATER_Y) + 1.2);      // 언덕·물속으로 들어가지 않게
+    const cy = Math.max(P.y + 1.6 + Math.sin(camPitch) * camDist, Math.max(walkY(cx, cz), WATER_Y) + 1.2);      // 언덕·물속으로 들어가지 않게
     cam.position.lerp(camTo.set(cx, cy, cz), Math.min(1, dt * 7)); cam.lookAt(P.x, P.y + 2.7, P.z);   // 조금 위를 봐서 길잡이는 화면 아래쪽에, 등불은 위 줄에 안 가리게
   }
 
@@ -612,6 +639,8 @@ export function createVillage(canvas, stage, opt) {
     debugCam(a) { dbg = a || null; },
     info: () => ({ P: { x: P.x, z: P.z, y: P.y }, npcs: Object.fromEntries(Object.keys(npcs).map((k) => [k, [npcs[k].x, npcs[k].z, npcs[k].sx, npcs[k].sz]])), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     near: () => near,
+    /** 살펴보기·시험용: 길잡이를 옮겨 놓기 / 그 자리로 곧장 걷게 하기 */
+    put(x, z) { P.x = x; P.z = z; P.y = walkY(x, z); P.way = []; }, walkTo(x, z) { P.way = [[x, z]]; P.goal = null; P.stuck = 0; },
     dispose() { V.stop(); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); renderer.dispose(); }
   };
   return V;

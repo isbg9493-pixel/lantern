@@ -7,7 +7,7 @@
  * 화면 글은 존댓말, 5학년이 읽을 수 있게. 마을 사람 대사만 말투를 살린다(stages/*.js).
  */
 import { HUB, initHub, login, logout, hasPin, earn } from './hub.js';
-import { $, esc, nl2br, h, toast, sheet, ask, SFX, store, dayLabel, FUEL } from './ui.js';
+import { $, esc, nl2br, h, toast, sheet, ask, SFX, store, dayLabel, FUEL, keyOf } from './ui.js';
 import { play, cutscene } from './talk.js';
 import { avatar, scene, paint as bgArt } from './art.js';
 import { drawMap } from './map2d.js';
@@ -199,7 +199,7 @@ function bindKeys() {
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#top button, #dock button, #talkBtn'); if (b) b.blur(); });      // 누른 단추에 초점이 남으면 Space 가 그 단추를 또 누른다
   window.addEventListener('keydown', (e) => {
     if ($('main').hidden || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target || {}).tagName || '') || uiBusy()) return;
-    const k = e.key.toLowerCase();
+    const k = keyOf(e);
     if (k === 'm') { SFX.tap(); if (A.view === 'map') showTown(); else showMap(); }
     else if (k === 't') { SFX.tap(); todoSheet(); }
     else if ((k === 'enter' || k === ' ') && A.view === 'map') { e.preventDefault(); SFX.tap(); showTown(); }

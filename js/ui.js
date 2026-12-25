@@ -38,6 +38,14 @@ export function sheet(html, opt) {
   requestAnimationFrame(() => back.classList.add('show'));
   return { el, close };
 }
+/** 누른 키 이름(소문자). 글자 키는 자판 '자리'(e.code)로 읽는다 — 한글 입력 상태에서는 e.key 가 'ㅈ'·'ㅁ' 이라 WASD 가 안 먹었다(2026-12-25 맥북) */
+export function keyOf(e) {
+  const c = e.code || '';
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+  if (c === 'Space') return ' ';
+  if (c === 'ShiftLeft' || c === 'ShiftRight') return 'shift';
+  return String(e.key || '').toLowerCase();
+}
 /** 확인 창 → true/false */
 export function ask(msg, okText, danger) {
   if (window.__LT_AUTO) return Promise.resolve(true);        // 시험용: 늘 '예'

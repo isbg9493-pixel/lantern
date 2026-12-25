@@ -3,4 +3,4 @@
 export const HUB_DEFAULT = 'AIzaSyD5dz7lP6ms7ugJcKFAJkzSB1kgjJUqdpM.classcheck-a6747.asia-southeast1';
 export const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';   // bank-client 와 같은 판이어야 같은 앱(mkl-hub)을 함께 쓴다
 export const BANK_APP = 'lantern';                                   // 체크보드 MKL 은행의 앱 이름
-export const VER = '20261225b';                                      // html 의 ?v 와 같이 올린다
+export const VER = '20261225c';                                      // html 의 ?v 와 같이 올린다

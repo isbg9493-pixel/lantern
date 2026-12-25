@@ -94,6 +94,9 @@ with sync_playwright() as p:
         ok('키보드: Esc 로 창을 닫는다', s.locator('.sheet').count() == 0)
         z0 = s.evaluate('__A.V.info().P'); s.keyboard.down('s'); s.wait_for_timeout(2500); s.keyboard.up('s'); z1 = s.evaluate('__A.V.info().P')
         ok('키보드: S 를 누르고 있으면 걷는다', abs(z1['x'] - z0['x']) + abs(z1['z'] - z0['z']) > 0.5)
+        # 한글 입력 상태(맥북): 키 이름은 'ㅈ' 이지만 자판 자리(KeyW)로 걷는다
+        z0 = s.evaluate('__A.V.info().P'); s.evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'ㅈ',code:'KeyW',bubbles:true}))"); s.wait_for_timeout(2000); s.evaluate("window.dispatchEvent(new KeyboardEvent('keyup',{key:'ㅈ',code:'KeyW',bubbles:true}))"); z1 = s.evaluate('__A.V.info().P')
+        ok('키보드: 한글 입력 상태에서도 걷는다', abs(z1['x'] - z0['x']) + abs(z1['z'] - z0['z']) > 0.5)
         s.keyboard.press('m'); s.wait_for_timeout(500); ok('키보드: M → 지도', s.evaluate('document.body.dataset.view') == 'map')
         s.keyboard.press('m'); s.wait_for_timeout(900); ok('키보드: M → 다시 마을', s.evaluate('document.body.dataset.view') == 'town')
         ok('키보드 안내가 보인다', s.locator('#keyHint').is_visible())

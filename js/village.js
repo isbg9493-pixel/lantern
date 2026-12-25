@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { makeChar, poseChar } from './chara.js';
+import { keyOf } from './ui.js';
 
 const C = (h) => new THREE.Color(h);
 const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -572,11 +573,11 @@ export function createVillage(canvas, stage, opt) {
   const kd = (e) => {
     if (opt.tv || !running || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (opt.busy && opt.busy()) { for (const k in keys) keys[k] = false; return; }      // 창·대화가 떠 있으면 걷지 않는다
-    const k = e.key.toLowerCase();
+    const k = keyOf(e);      // 한글 입력 상태에서도 자판 자리로 읽는다
     if (MOVE.test(k)) { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); if (opt.onKey) opt.onKey('move'); return; }
     if ((k === ' ' || k === 'enter' || k === 'f') && !e.repeat && (e.target || {}).tagName !== 'BUTTON') { e.preventDefault(); if (near && opt.onTalk) opt.onTalk(near); }
   };
-  const ku = (e) => { keys[e.key.toLowerCase()] = false; };
+  const ku = (e) => { keys[keyOf(e)] = false; };
   const blur = () => { for (const k in keys) keys[k] = false; };
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => { drag = null; }); canvas.addEventListener('wheel', wheel, { passive: false });
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur);

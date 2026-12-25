@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1830">
+<title>열두 등불</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏮%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="css/app.css?v=20261225a">
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.min.js" } }</script>
+</head>
+<body data-view="map">
+<div id="boot"><div class="boot-card"><div class="spin"></div><p>등불을 찾고 있어요…</p></div></div>
+<div id="login" hidden></div>
+
+<div id="main" hidden>
+  <canvas id="gl" aria-label="시작 마을"></canvas>
+  <div id="mapwrap"><div id="mapv"></div><div id="mapCap"></div></div>
+  <div id="listv"></div>
+
+  <header id="top">
+    <button class="glass ic-btn" id="btnMap" aria-label="세계 지도로">🗺️</button>
+    <button class="glass" id="pill" aria-label="광장 등불 살펴보기">
+      <span id="pillName"></span><b id="pillNum"></b>
+      <span class="pill-track"><i id="pillBar"></i></span>
+    </button>
+    <button class="glass" id="fuel" aria-label="오늘 내 불씨"></button>
+    <button class="glass ic-btn" id="btnMenu" aria-label="메뉴">☰</button>
+  </header>
+  <span class="demo-tag">데모 · 진짜 반 자료가 아니에요</span>
+
+  <div id="joy" aria-hidden="true"><i></i></div>
+  <button id="talkBtn" hidden></button>
+  <nav id="dock">
+    <button class="glass dock-btn" id="btnDiary" hidden>📖 일기장</button>
+    <button class="dock-btn" id="btnTodo">📜 오늘 할 일<span id="todoN" hidden></span></button>
+  </nav>
+</div>
+
+<script type="module" src="js/app.js?v=20261225a"></script>
+</body>
+</html>

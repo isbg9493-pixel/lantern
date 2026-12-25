@@ -1,0 +1,117 @@
+# CLAUDE.md — 열두 등불 (lantern · 체크보드 Firebase + GitHub Pages)
+
+반 전체가 한 팀(길잡이단)이 되어 달마다 한 마을의 **등불**을 다시 켜는 학급경영 협동 게임. 2026-12-25 시작.
+연료(불씨)는 게임 안에서 버는 것이 아니라 **교실에서 실제로 한 일**(체크보드 체크·배움 퀘스트·칭찬 쪽지·모둠 협동)에서 나온다.
+기획은 `PLAN.md`, 이야기·대본은 `STORY.md`. 지금 들어 있는 것은 **시작 마을 테스트판(등교일 5일)** 하나다.
+
+- **자기 Firebase 가 없다.** 체크보드(`classcheck`) 프로젝트 안의 `lantern/` 경로를 쓰고, 로그인·명단·모둠·출석·MKL 도 체크보드 것을 그대로 쓴다(프로젝트 개수 한도).
+- 보안 규칙은 **체크보드 저장소의 `database.rules.json`** 안에 있다. 이 저장소의 `rules.lantern.json` 은 같은 내용의 사본(시험이 둘이 같은지 본다).
+
+## 1. 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `index.html` + `js/app.js` + `css/app.css` | 학생 화면: 로그인(체크보드 이름·비밀번호) → 모습 고르기 → 오프닝 → 🗺️ 지도 → 🏘️ 마을(3D ↔ 간단 보기) → 대화 → 퀘스트 |
+| `tv.html` + `js/tv.js` | 교실 화면(교사 기기, TV·전자칠판): 반 등불 숫자 + 진행 단추 📣 아침 발표 · 🚪 문 열기 · 🏮 점등식 · 🗳️ 투표 결과 |
+| `teacher.html` + `js/teacher.js` | 교사 화면: 시작(날짜·기간·목표) · 날짜별 현황(이름은 여기만) · 퀘스트 켜기/끄기/더하기 · 글 보기 → 돌려보내기 · 편지 고르기 · 소감 · 설정·마무리 |
+| `demo.html` + `js/demo.js` | 데모 조종판: 가짜 반 18명으로 5일을 돌려 본다. 진짜 자료를 건드리지 않는다 |
+| `js/hub.js` | 체크보드 연결. **진짜 모드** = `wonri-engine/v1/bank-client.js`(공용 로그인·MKL 적립) + 같은 앱(mkl-hub)의 DB / **데모 모드**(`?demo=1`) = `demo-db.js`. 화면 코드는 SDK 대신 `HUB` 만 쓴다 |
+| `js/calc.js` | 불씨·등불 계산(화면 없음, node 시험). 체크보드 `common.js` 의 `studentDay`·`offDay`·`absentOn` 을 받아 쓴다 → 모둠 점수와 같은 계산 |
+| `js/sync.js` | 정산: 교사 기기(교실·교사 화면·데모 조종판)가 기록을 듣고 `calc.compute` → `lantern/pub` 에 올린다. 스테이지 시작·마무리도 여기 |
+| `js/village.js` + `js/chara.js` | 마을 3D(three.js 0.160, `vendor/`). Firebase 를 모른다. `chara.js` 는 와글와글·우리 마을의 꼬마 캐릭터(번호판만 숨김) |
+| `js/map2d.js` · `js/art.js` · `js/talk.js` · `js/ui.js` | 세계 지도(SVG) · 얼굴 그림·작은 장면(SVG) + 배경 그림 틀 `paint(url, p)` · 대화/컷신 재생기 · 창·알림·효과음 |
+| `assets/bg/mMM.webp` (+ `_s` 작은 것) | **열두 마을 배경 그림**(선생님이 2026-12-25 에 준 12장, 달 번호. 원본 PNG 2MB → webp 0.1MB). `stages/index.js` 의 `bgOf(id)` 로 찾는다. 오프닝·점등 컷신 · 교실 화면 · 간단 보기 · 지도 마을 카드 · 로그인에 쓰고, 등불 밝기 `--p` 에 따라 밤 → 원래 색(`.bgp`, app.css) |
+| `assets/map/world.webp` | **전체 지도 그림**(선생님이 준 세로 864×1152). `map2d.js` 가 바탕으로 깔고 마을 자리(`stages/index.js` x·y, 0~1)에 등불 단추·잊음안개를 얹는다. 그림을 바꾸면 자리 값도 다시 맞춘다 |
+| `js/demo-db.js` | 데모용 가짜 저장소(localStorage + BroadcastChannel) + 가짜 반 만들기 + 가짜 학생 활동 `simulate` |
+| `stages/s01.js` · `stages/index.js` | **스테이지 = 데이터**. 마을 사람·건물·대사·퀘스트·컷신 / 열두 마을 목록(지도 좌표) |
+| `vendor/cc-common.js` | 체크보드 `js/common.js` 사본 — `../classcheck/js/common.js` 를 못 받을 때만 쓴다(다른 선생님 계정 등) |
+| `rules.lantern.json` | 보안 규칙 `lantern` 칸 사본 |
+| `tools/test.cjs` · `tools/e2e.py` · `tools/fakesdk/` | 계산·5일 돌려 보기·규칙 시험 / 화면 흐름 시험 / 진짜 연결 코드를 돌리는 가짜 SDK |
+
+빌드 도구 없음. Pages 는 파일을 최대 10분 캐시한다 → js/css 를 고치면 html 네 장의 `?v=` 와 `js/config.js` 의 `VER` 를 함께 올린다.
+
+## 2. 상태 흐름
+
+```
+학생  boot → 체크보드 로그인(이어짐 | 이름 → 비밀번호) → 모습 고르기(처음) → 오프닝(처음) → 지도 ⇄ 마을(3D | 간단 보기)
+      마을: 사람·등불·문을 누르면 걸어가서 말 걸기 → 대화 → 퀘스트 창 → 저장 → 창 닫힘 → 불씨 연출 → MKL → 마무리 대사
+      안 본 장면(첫 인사·오늘의 장면·게이지 단계·문·점등·투표 결과)은 들어올 때 차례로 (lantern/me/{sid}/seen)
+교사  teacher.html: 시작 카드 → [현황 | 퀘스트 | 편지·소감 | 설정]      tv.html: 숫자 + [아침 발표][문 열기][점등식][투표 결과]
+스테이지  cfg 없음 → 시작(cfg·quests 씀) → 진행 → 전원 달성(res.gateDate) → [문 열기] cfg.gateOpen → 목표 달성 → [점등식] cfg.lit
+          → [투표 결과] cfg.voteRes → [마무리] hist·archive 에 남기고 cfg.open=false
+```
+
+## 3. 데이터 (체크보드 DB 안)
+
+```
+lantern/cfg              {season, stage:'s01', mode:'test', start, days, ext, target, cap:{duty,wis,heart}, gateDay, open, vote(투표 열림),
+                          gateOpen?(ms), lit?(ms), voteRes?('a'|'b')}                    로그인한 누구나 읽기 · 교사만 쓰기
+lantern/quests/{qid}     {day, npc, kind:'wis'|'heart'|'none', title, on, order, text?, proof?('none'|'text' — 선생님이 더한 것)}   누구나 읽기 · 교사
+lantern/done/{sid}/{qid} {at, v?(글 ≤300 | 숫자), back?(돌려보낸 까닭 ≤60 — 교사만)}   학생: 자기 것 읽기 · 쓰기(마을 열림 + 퀘스트 켜짐 + at 서버 시각 ±2분, 지우기 불가)
+lantern/me/{sid}         {ch: 모습 1~12, seen: {장면: true}}                            학생 자기 것
+lantern/pub              {at, total, target, kind:{duty,wis,heart,team}, days:{날짜:{sum,duty,wis,heart,team,present,grp,gate}}, n, gateDate, step,
+                          pillars:{best:{1..4}, hard:{1..4}}, letters, vote?:{a,b}(발표 뒤)}    누구나 읽기 · 교사만(정산이 통째로 다시 씀)
+lantern/vote/{sid}       'a'|'b'            학생 자기 것(cfg.vote 일 때만) — 누가 무엇을 골랐는지 화면에 내지 않는다
+lantern/letter/{sid}     {text ≤300, at}    학생 쓰기 · 교사 읽기      lantern/legacy/{id} {text, from, at}  고른 편지(이름 없음) — 누구나 읽기
+lantern/fb/{sid}         {star 1~5, text ≤200, at}  테스트 소감
+lantern/hist/{season}/{stage}  {lit, total, target, vote, a, b, n, at}  다음 스테이지가 읽는 흔적     archive/{season}/lantern/{stage}  마무리 때 옮긴 기록
+```
+- 🔥 책임 불씨는 **저장하지 않는다.** 체크보드 `checks`·`days`(+`skip`·`att`)를 매번 센다. 학생 화면은 '오늘 내 보드의 내 체크'만 듣는다.
+- 💛 칭찬 쪽지는 체크보드 칭찬 우체통 규칙 그대로(`portal/praise/{pid}` + `portal/inbox/{to}/{pid}` 한 update).
+- 진행 표시(gateOpen·lit·voteRes)는 **cfg 에** 둔다 — pub 은 정산이 통째로 다시 쓰기 때문.
+- MKL: 은행 앱 `lantern`(퀘스트 완수 +1, ref `lantern:{qid}`). **체크보드 기본값은 꺼짐**(`bank.js` — 켜면 하루 최대 MKL 이 늘어 물가 연동 값이 바뀐다).
+
+## 4. 게임 규칙 (calc.js)
+
+- 개인 하루 상한: 책임 3 · 지혜 2 · 마음 1 (= 6). 지혜·마음은 **완수한 날**의 불씨(밀린 퀘스트도 한 날에 센다).
+- 🤝 모둠 보너스: 그날 출석한 모둠원 모두가 불씨 1개 이상 → 출석한 모둠원 수. 모둠은 그 달 것, 없으면 가장 가까운 지난달.
+- 🚪 전원 달성 문: `gateDay` 번째 날부터, 출석했고 채울 칸이 있는 모두가 책임 불씨 1개 이상인 첫날 → 한 번만 +출석 인원.
+- 결석(체크보드 출석부 `abs`)은 분모에서 뺀다. 지각·조퇴는 출석. 해당 없음(`skip`) 보드는 그 학생 칸에서 뺀다.
+- 날짜는 '몇 번째 등교일'로 센다(주말·공휴일·`meta.off` 건너뜀). 목표 기본값 = 인원 × 일수 × 6 × 60%, 50 단위 내림.
+- **개인 순위·개인 기여는 학생 화면 어디에도 없다.** pub 에 sid·이름을 넣지 않는다(`tools/test.cjs` 가 검사).
+- **보상은 완수에만.** 정답률·등급으로 불씨를 다르게 주지 않는다(평균 문제도 맞힐 때까지 풀면 완수).
+
+## 5. 고칠 때 지킬 것
+
+- 코드 응답은 전체 파일로, 주석은 한국어로 "무엇을, 왜". 화면 글은 존댓말·5학년이 읽을 수 있게. 대사는 두 줄·한 줄 26자까지(시험이 검사).
+- **새 스테이지 = `stages/sNN.js` + `stages/index.js` 한 줄.** 퀘스트 종류(type)를 새로 만들 때만 `app.js` 의 `FORMS` 에 더한다.
+- 새 경로·규칙을 만들면: 체크보드 `database.rules.json`(+ `_rv`·`T.RULES_VER` 같이 올리기) → `rules.lantern.json` 사본 → `tools/test.cjs` ③ → 선생님께 **규칙 게시**를 알린다.
+- 사용자 글을 `innerHTML` 에 넣을 때는 반드시 `esc`·`nl2br`. 브라우저 기본 `confirm`·`prompt` 는 쓰지 않는다(`ask`·`input`).
+- 글을 읽고 쓰는 곳은 2D 창. 3D 위에는 이름표만.
+- SVG 안의 id 는 그릴 때마다 새 이름(`art.js` UID) — 같은 id 가 숨긴 칸에 먼저 있으면 그림이 안 나온다.
+- 교사 화면은 다시 그려도 적던 칸(`data-d`)·스크롤을 지킨다. 창이 떠 있는 동안에는 밑 화면을 다시 그리지 않는다.
+- 데모 저장소는 **쓰기 전에 다시 읽는다**(다른 탭의 최신 것을 옛 사본으로 덮어쓰지 않게).
+
+### 검증 (푸시 전)
+1. `for f in js/*.js stages/*.js; do node --check $f; done`
+2. `npm i targaryen --no-save && node tools/test.cjs` → "모두 통과" (옆에 `../classcheck` 가 있어야 규칙 시험까지 돈다)
+3. `python3 tools/e2e.py` → "모두 통과" (playwright + 크롬. ⑨ 는 옆에 `classcheck`·`wonri-engine` 이 있을 때). 화면 사진 `tools/shots/` 를 눈으로 본다 — 아이패드 1180×820 · 휴대폰 390×844 · 교실 1920×1080.
+
+## 6. 디자인
+
+해 질 녘 한옥 마을과 등불 — **기준은 `assets/bg/` 의 배경 그림**이다. 3D 마을(`village.js`)도 그 그림을 따라 기와지붕 한옥·돌 화톳불 위 큰 등불·깃대·벚나무·길가 초롱으로 빚었다(새 마을의 3D 를 만들 때도 그 달 그림을 먼저 본다).
+교실 화면은 배경 그림이 기본이고 주소에 `?3d=1` 을 붙이면 마을 3D 가 돈다. 밤하늘 `#1B2A4A` · 등불 `#F2A93B` · 민트 `#5BB8A6` · 종이 `#FBF7EE` · 글씨 `#22262E`.
+진한 색은 지도·마을 배경에만, 글을 읽고 쓰는 넓은 면은 종이색. 본문 17px 이상(대화 20px), 누르는 곳 44px 이상, 흰 글씨 대비 4.5:1 이상, 확대 막지 않기, `prefers-reduced-motion` 따르기.
+교실 화면 글씨는 `clamp()`. 아이패드 가로 기준 → 560px 아래 휴대폰 배치(아래 단추 세로, 조이스틱 작게) → 전자칠판·느린 기기는 간단 보기.
+
+## 7. 엣지케이스 (처리됨)
+
+결석·지각·해당 없음 / 같은 퀘스트 두 번(한 칸이라 한 번) / 장난 글 → 돌려보내기 → 다시 내면 `back` 사라짐 / 체크를 풀면 책임 불씨도 줄어듦(저장 안 하고 세므로) /
+교사 화면을 안 연 날 → 다음에 열 때 날짜별로 정산 / 쉬는 날에는 구경만 / 목표를 일찍 채워도 점등은 선생님이 누를 때 / 못 채우면 [하루 연장] /
+WebGL 이 없거나 3D 오류 → 간단 보기 / 규칙 미게시 → 학생 "선생님께 알려 주세요", 교사 화면에 게시 안내 / 한 기기 여러 학생 → 메뉴 [다음 친구에게 넘기기] /
+투표 동수 → 선생님이 고름 / 스테이지를 다시 시작하면 done·vote·letter·fb·me 를 비우고 legacy·hist 는 남김.
+
+## 8. 알려진 한계
+
+- 반 등불(pub)은 **교사 기기가 열려 있을 때만** 움직인다. 학생의 '오늘 내 불씨'는 바로 바뀐다.
+- 학생이 여는 '오늘 내 보드'는 오늘 것만 듣는다 → 어제 못 한 체크를 오늘 채워도 책임 불씨는 그 보드의 날짜에 들어간다(정산은 교사 기기가 한다).
+- 매일 보드는 체크보드와 같이 '그날 기록이 하나라도 있는 보드'만 그날 칸으로 센다.
+- 실제 Firebase 서버로는 개발 환경에서 돌려 보지 못했다 — 규칙은 targaryen(진짜 규칙 파일), 연결 코드는 가짜 SDK 로 시험했다.
+- 3월 원본(한 달, 규칙 세우기, 지난 편지 읽기)과 2번째 마을부터는 아직 없다(STORY.md 3부). 친구 캐릭터 실시간 보이기·다른 선생님용 setup 도 2차.
+- 교사 로그인은 체크보드 교사 비밀번호(hosts 방식). 체크보드가 구글 로그인으로 바뀌면(2027-01 계획) bank-client 를 따라 같이 바뀐다.
+
+## 9. 배포
+
+GitHub Pages: Settings → Pages → Deploy from a branch → `main` / `(root)`.
+주소: `https://isbg9493-pixel.github.io/lantern/` (학생) · `…/tv.html` (교실) · `…/teacher.html` (교사) · `…/demo.html` (데모)
+학생 바로가기는 체크보드 ⚙️ 설정 → 다른 앱 바로가기에서 **🏮 열두 등불을 켜야** 보인다(기본 꺼짐).

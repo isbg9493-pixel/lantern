@@ -1,0 +1,39 @@
+/* 열두 등불 — 교실 화면(tv)·교사 화면·데모 조종판. 공통 변수·단추·창은 app.css */
+body.admin { overflow: auto; background: var(--paper); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 18px 16px 80px; display: grid; gap: 16px; }
+.a-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .a-head h1 { font-size: 24px; flex: 1; } .a-head a { color: var(--mint-d); font-weight: 700; }
+.card { background: #fff; border: 2px solid var(--line); border-radius: 20px; padding: 18px; } .card h2 { font-size: 20px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .card h2 small { font-weight: 500; color: var(--ink2); font-size: 15px; }
+.card.warn { background: #FBE3D6; border-color: #E8A98A; }
+.muted { color: var(--ink2); } .small { font-size: 14px; }
+.kv { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; } .kv div { display: grid; } .kv small { color: var(--ink2); font-size: 14px; } .kv b { font-size: 24px; }
+.bar { height: 16px; border-radius: 16px; background: #E4DAC4; overflow: hidden; margin: 10px 0; } .bar i { display: block; height: 100%; background: linear-gradient(90deg, #E8743B, var(--lamp)); border-radius: 16px; transition: width .6s; }
+.form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; } .form-row label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; color: var(--ink2); }
+.form-row input, .form-row select, .in { min-height: 46px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 17px; background: #fff; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; } .tab { min-height: 42px; padding: 0 14px; border-radius: 12px; background: var(--paper2); font-weight: 700; } .tab.on { background: var(--night); color: #fff; }
+.tbl-wrap { overflow: auto; } table { border-collapse: collapse; width: 100%; font-size: 16px; } th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; } th { font-size: 14px; color: var(--ink2); } td:first-child, th:first-child { text-align: left; }
+tr.abs td { color: #9AA0AC; } tr.zero td:first-child { font-weight: 800; color: var(--bad); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; } .chips .chip { font-size: 15px; padding: 5px 12px; }
+.q-row { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; } .q-row:last-child { border: 0; } .q-row .grow { flex: 1; min-width: 180px; } .q-row.off { opacity: .55; }
+.ans { display: grid; gap: 8px; } .ans li { list-style: none; background: var(--paper); border-radius: 12px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; } .ans b { flex: none; width: 74px; } .ans p { flex: 1; white-space: pre-wrap; } .ans .back { color: var(--bad); font-size: 14px; }
+ul.ans { margin: 0; padding: 0; }
+.stat-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .stat-days div { background: var(--paper); border-radius: 12px; padding: 10px 12px; display: grid; } .stat-days b { font-size: 22px; }
+
+/* 교실 화면 */
+body.tv { background: var(--night2); color: #fff; }
+#tvgl, #tvart { position: fixed; inset: 0; width: 100%; height: 100%; }
+.tv-top { position: fixed; left: 0; right: 0; top: 0; padding: clamp(12px, 2vw, 28px); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+.tv-top > * { pointer-events: auto; }
+.tv-title { background: rgba(15, 24, 48, .72); border-radius: 22px; padding: clamp(10px, 1.4vw, 20px) clamp(16px, 2vw, 30px); } .tv-title b { display: block; font-size: clamp(22px, 3vw, 46px); line-height: 1.2; } .tv-title span { font-size: clamp(16px, 1.7vw, 26px); color: var(--lamp-l); }
+.tv-acts { display: grid; gap: 10px; justify-items: end; } .tv-acts .btn { font-size: clamp(17px, 1.6vw, 24px); min-height: clamp(48px, 4.4vw, 68px); padding: 0 clamp(18px, 2vw, 30px); box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
+.tv-bot { position: fixed; left: 0; right: 0; bottom: 0; padding: clamp(12px, 2vw, 28px); pointer-events: none; }
+.tv-panel { background: rgba(251, 247, 238, .95); color: var(--ink); border-radius: 26px; padding: clamp(14px, 1.8vw, 26px) clamp(18px, 2.2vw, 34px); pointer-events: auto; max-width: 1400px; margin: 0 auto; }
+.tv-g { display: flex; align-items: baseline; gap: 14px; } .tv-g b { font-size: clamp(38px, 5.4vw, 84px); line-height: 1; color: var(--lamp-d); } .tv-g span { font-size: clamp(18px, 2vw, 30px); color: var(--ink2); } .tv-g em { margin-left: auto; font-style: normal; font-size: clamp(18px, 2vw, 30px); font-weight: 800; }
+.tv-bar { height: clamp(18px, 2.2vw, 34px); border-radius: 34px; background: #E4DAC4; overflow: hidden; margin: 10px 0 12px; } .tv-bar i { display: block; height: 100%; border-radius: 34px; background: linear-gradient(90deg, #E8743B, var(--lamp), #FFD86B); transition: width 1.2s; }
+.tv-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .tv-kinds div { background: #fff; border-radius: 16px; padding: 8px 14px; display: flex; align-items: baseline; gap: 8px; font-size: clamp(15px, 1.6vw, 24px); font-weight: 700; } .tv-kinds b { margin-left: auto; font-size: clamp(22px, 2.6vw, 40px); }
+.tv-note { margin-top: 10px; font-size: clamp(15px, 1.5vw, 22px); color: var(--ink2); }
+.over { position: fixed; inset: 0; z-index: 50; background: rgba(8, 12, 26, .94); display: grid; place-items: center; padding: 24px; text-align: center; color: #fff; }
+.over-card { display: grid; gap: clamp(12px, 2vw, 26px); justify-items: center; max-width: 1100px; } .over h2 { font-size: clamp(28px, 4vw, 60px); } .over p { font-size: clamp(18px, 2.2vw, 32px); color: #D5DCF0; white-space: pre-line; }
+.over-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(10px, 1.6vw, 24px); width: 100%; } .over-nums div { background: rgba(255, 255, 255, .1); border-radius: 22px; padding: clamp(12px, 2vw, 28px); display: grid; gap: 4px; font-size: clamp(16px, 1.8vw, 28px); } .over-nums b { font-size: clamp(40px, 6vw, 96px); color: var(--lamp-l); line-height: 1; }
+.over-big { font-size: clamp(60px, 10vw, 160px); font-weight: 900; color: var(--lamp-l); line-height: 1; }
+.vres { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; } .vres div { background: rgba(255, 255, 255, .1); border-radius: 24px; padding: 24px; display: grid; gap: 6px; font-size: clamp(20px, 2.4vw, 36px); } .vres div.win { background: var(--lamp); color: #2A1C05; } .vres i { font-style: normal; font-size: clamp(50px, 7vw, 110px); } .vres b { font-size: clamp(40px, 6vw, 90px); }
+@media (max-width: 700px) { .tv-kinds { grid-template-columns: repeat(2, 1fr); } .over-nums { grid-template-columns: repeat(2, 1fr); } }

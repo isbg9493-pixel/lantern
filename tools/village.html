@@ -3,11 +3,11 @@
 <script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.min.js" } }</script></head><body><canvas id="c"></canvas>
 <script type="module">
 // 마을 3D 만 띄워 보는 쪽 — 새 마을을 지을 때 배치·충돌을 눈으로 본다.
-//   ?s=s01 스테이지 · ?p=0.5 등불 밝기 · ?lit=1 점등 · ?gate=1 문 · ?tv=1 교실 화면 · ?cam=x,y,z,tx,ty,tz 카메라 세우기(예: 0,70,0.1,0,0,0 = 위에서)
+//   ?s=s01 스테이지 · ?a=river 구역(town·river·pass·ruin·hill) · ?p=0.5 등불 밝기 · ?lit=1 점등 · ?gate=1 문 · ?tv=1 교실 화면 · ?cam=x,y,z,tx,ty,tz 카메라 세우기(예: 0,70,0.1,0,0,0 = 위에서)
 import { createVillage } from '../js/village.js'; import { stageOf } from '../stages/index.js';
 const q = new URLSearchParams(location.search), st = stageOf(q.get('s') || 's01');
-const V = createVillage(document.getElementById('c'), st, { tv: !!q.get('tv'), ch: 4, onTalk: (k) => console.log('talk', k), onNear: (k) => { window.__near = k; } });
-V.setGauge(Number(q.get('p') || 0)); V.setState({ marks: { hanul: 'todo', geul: 'todo' }, gate: !!q.get('gate'), gateOpen: !!q.get('open'), lit: !!q.get('lit'), pillars: [1, 0.6, 0.3, 0.1] });
+const V = createVillage(document.getElementById('c'), st, { tv: !!q.get('tv'), area: q.get('a') || 'town', ch: 4, onTalk: (k) => console.log('talk', k), onNear: (k) => { window.__near = k; } });
+V.setGauge(Number(q.get('p') || 0)); V.setState({ marks: { hanul: 'todo', geul: 'todo' }, gate: !!q.get('gate'), gateOpen: !!q.get('open'), lit: !!q.get('lit'), pillars: [1, 0.6, 0.3, 0.1], exits: q.get('shut') ? {} : { town: true, river: true, pass: true, ruin: false, hill: true }, found: { fr2: true } });
 if (q.get('cam')) V.debugCam(q.get('cam').split(',').map(Number));
 window.V = V; if (q.get('still')) { V.renderOnce(0.05); V.renderOnce(0.05); window.__ready = true; } else V.start();
 </script></body></html>

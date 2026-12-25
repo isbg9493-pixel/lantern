@@ -12,14 +12,15 @@ import { play, cutscene } from './talk.js';
 import { avatar, scene, paint as bgArt } from './art.js';
 import { drawMap } from './map2d.js';
 import { WORLD, stageOf, bgOf } from '../stages/index.js';
-import { studentFuel, dayInfo, capOf, avgProblem } from './calc.js';
+import { studentFuel, dayInfo, capOf, avgProblem, groupsFor } from './calc.js';
 
 const A = {
   cfg: undefined, pub: null, quests: {}, done: {}, me: undefined, vote: null, letter: null, fb: null, legacy: {}, hist: {}, boards: {}, meta: {},
-  my: { checks: {}, days: {}, skip: {} }, stage: null, V: null, VM: null, view: store.get('view', 'map'), simple: store.get('simple', false),
+  my: { checks: {}, days: {}, skip: {} }, stage: null, V: null, VM: null, view: store.get('view', 'map'), simple: store.get('simple', false), area: 'town', gid: null,
   near: null, talking: false, denied: false, booted: false, got: {}
 };
 window.__A = A;   // 시험·디버그용
+A.hook = { talk: (k) => { onTalk(k); }, run: (id, ctx) => { runQuest(qdef(id), ctx); }, travel: (id) => { travel(id); }, town: () => { showTown(); } };   // 시험에서 부르는 손잡이
 
 /* ================= 시작 ================= */
 boot();
@@ -33,7 +34,7 @@ async function boot() {
 /* ---------- 로그인 (체크보드와 같은 이름·비밀번호) ---------- */
 function showLogin() {
   $('boot').hidden = true; $('main').hidden = true; const el = $('login'); el.hidden = false;
-  el.innerHTML = '<div class="login-card"><div class="login-art">' + bgArt(bgOf('s01'), 0.55) + '</div><h1>열두 등불</h1><p class="sub">내 이름을 눌러 주세요</p><div class="name-grid">' +
+  el.innerHTML = '<div class="login-bg">' + bgArt(bgOf('s01'), 0.5) + '</div><div class="login-card"><div class="logo"><i>🏮</i><h1>열두 등불</h1><span>다온 대륙의 열두 달 이음길</span></div><p class="sub">내 이름을 눌러 주세요</p><div class="name-grid">' +
     HUB.roster.map((r) => '<button class="name-btn" data-s="' + r.sid + '"><i>' + r.no + '</i>' + esc(r.name) + '</button>').join('') + '</div>' +
     (HUB.roster.length ? '' : '<p class="note">아직 명단이 없어요. 선생님께 알려 주세요.</p>') + '<p class="note">체크보드와 같은 비밀번호를 써요.</p></div>';
   el.querySelectorAll('.name-btn').forEach((b) => b.addEventListener('click', () => pinFlow(b.dataset.s)));
@@ -80,6 +81,7 @@ function enter() {
   L('lantern/hist', (v) => { A.hist = v || {}; }, 'hist');
   L('meta', (v) => { A.meta = v || {}; }, 'meta');
   L('boards', (v) => { A.boards = v || {}; watchBoards(); }, 'boards');
+  HUB.get('months').then((m) => { const g = groupsFor(m || {}, HUB.today()); A.gid = Object.keys(g).find((k) => ((g[k] || {}).members || {})[sid]) || null; changed(); }).catch(() => {});      // 내 모둠(누구나 읽는 칸)
   setInterval(() => { watchBoards(); changed(); }, 60000);     // 자정이 지나면 '오늘'이 바뀐다
   setTimeout(() => { ['cfg', 'me', 'quests', 'done', 'boards', 'meta', 'pub'].forEach((k) => { A.got[k] = true; }); changed(); }, 6000);
 }
@@ -121,7 +123,7 @@ const isDone = (q) => (q.type === 'vote' ? !!A.vote : q.type === 'fb' ? !!A.fb :
 /** 오늘까지 열린 퀘스트 (날짜순) */
 function openQuests() {
   const idx = info().idx, ids = Object.keys((A.stage || {}).quests || {}).concat(Object.keys(A.quests).filter((k) => !((A.stage || {}).quests || {})[k]));
-  return ids.map(qdef).filter((q) => q && q.kind !== 'duty' && q.on === true && Number(q.day) <= idx).sort((a, b) => a.day - b.day);
+  return ids.map(qdef).filter((q) => q && q.kind !== 'duty' && q.on === true && Number(q.day) <= idx && (!q.area || areaOpen(q.area))).sort((a, b) => (a.area ? 99 : a.day) - (b.area ? 99 : b.day));      // 장소 퀘스트는 그 길이 열려야 생긴다
 }
 function myFuel() {
   const sid = HUB.sid, cap = capOf(A.cfg);
@@ -132,6 +134,34 @@ const gauge = () => { const p = A.pub || {}, t = Number((A.cfg || {}).target) ||
 const seen = (k) => !!((A.me || {}).seen || {})[k];
 const markSeen = (k) => { A.me = A.me || {}; A.me.seen = Object.assign({}, A.me.seen, { [k]: true }); return HUB.set('lantern/me/' + HUB.sid + '/seen/' + k, true).catch(() => {}); };
 const vars = () => ({ n: (A.pub || {}).n || HUB.roster.length, name: HUB.name });
+/* ---------- 장소(액트의 구역) ---------- */
+const areas = () => (A.stage || {}).areas || {};
+const areaName = (id) => (id === 'town' ? A.stage.name : (areas()[id] || {}).name || '');
+/** 그 장소로 가는 길이 열렸는가: 반 등불이 need 만큼 찼거나(한 번 가 본 곳은 계속), 뒷산은 문이 나타나는 날부터 */
+function areaOpen(id) {
+  if (id === 'town') return true; const a = areas()[id]; if (!a || !A.cfg) return false;
+  if (A.cfg.lit || seen('w' + id)) return true;
+  if (id === 'hill') return info().idx >= (A.cfg.gateDay || 99) || !!A.cfg.gateOpen;
+  return gauge().p >= (a.need || 0);
+}
+const foundN = (q) => (q.finds || []).filter((f) => seen(f)).length;
+/** 우리 모둠이 석등을 얼마나 세웠나 [한 사람, 모둠 인원] — 교사 기기가 pub.grp 에 올린다. 아직 없으면 내 것만 */
+function myGroup() { const g = A.gid && ((A.pub || {}).grp || {})[A.gid]; return g ? [Number(g[0]) || 0, Math.max(1, Number(g[1]) || 1)] : [isDone(qdef('a3_ruin') || { id: '-' }) ? 1 : 0, 1]; }
+async function travel(id) {
+  if (!areaOpen(id) || A.area === id) return;
+  A.area = id; A.near = null; if (A.V) { A.V.dispose(); A.V = null; }
+  const f = h('<div class="fade"><b>' + esc(id === 'town' ? '🏮' : areas()[id].icon || '') + ' ' + esc(areaName(id)) + '</b></div>'); document.body.appendChild(f); requestAnimationFrame(() => f.classList.add('show'));
+  SFX.tap(); if (id !== 'town') markSeen('w' + id);
+  await new Promise((r) => setTimeout(r, window.__LT_AUTO ? 60 : 520)); await showTown(); f.classList.remove('show'); setTimeout(() => f.remove(), 400);
+}
+/** 📍 장소 창: 가 본 곳은 바로 이동(웨이포인트), 안 열린 곳은 얼마나 남았는지 */
+function placeSheet() {
+  const g = gauge(), row = (id, icon, name, sub, open) => '<button class="p-row' + (A.area === id ? ' here' : '') + (open ? '' : ' shut') + '" data-go="' + id + '"><span class="p-face">' + icon + '</span><span class="p-txt"><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span><i class="p-go">' + (A.area === id ? '여기' : open ? '가기 ›' : '🔒') + '</i></button>';
+  let html = row('town', '🏮', A.stage.name, '거점 마을 · 사람들이 사는 곳', true);
+  Object.keys(areas()).forEach((id) => { const a = areas()[id], open = areaOpen(id); html += row(id, a.icon || '📍', a.name, open ? a.sub || '' : id === 'hill' ? '문이 나타나는 날에 열려요' : '반 등불이 ' + Math.round((a.need || 0) * 100) + '%가 되면 열려요 (지금 ' + Math.floor(g.p * 100) + '%)', open); });
+  const s = sheet('<h2 class="sh-title">📍 장소</h2><p class="sh-sub">반 등불이 밝아질수록 갈 수 있는 곳이 늘어요.</p><div class="p-list">' + html + '</div>');
+  s.el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.go; if (!areaOpen(id)) return toast('아직 안개가 짙어요.'); s.close(); if (A.view !== 'town') showTown().then(() => travel(id)); else travel(id); }));
+}
 
 /* ================= 길 찾기(어느 화면을 보여 줄까) ================= */
 let routing = false, again = false;
@@ -149,7 +179,16 @@ async function route() {
   } finally { routing = false; if (again) { again = false; changed(); } }
 }
 /** 컷신 장면 가운데 마을이 나오는 것(arrive·village)은 이 마을의 배경 그림으로 바꾼다 — arrive 는 아직 불이 꺼진 저녁 */
-const withBg = (frames) => frames.map((f) => (f.art === 'arrive' ? Object.assign({}, f, { bg: bgOf(A.cfg.stage), o: { p: 0.12 } }) : f.art === 'village' ? Object.assign({}, f, { bg: bgOf(A.cfg.stage) }) : f));
+/** 컷신 그림 고르기: 오프닝은 선생님 그림으로 — 대륙 = 전체 지도 그림을 아래에서 위로 훑기(+ 제목), 안개 = 마을 세 곳이 빛을 잃음, 불씨 = 광장 화톳불로 다가감, 도착 = 시작 마을 */
+const withBg = (frames) => frames.map((f) => {
+  const bg = bgOf(A.cfg.stage);
+  if (f.art === 'continent') return Object.assign({}, f, { img: 'assets/intro/world.webp', fx: 'pan', title: '열두 등불', sub: '다온 대륙의 열두 달 이음길' });
+  if (f.art === 'fog') return Object.assign({}, f, { imgs: [bgOf('s07'), bgOf('s10'), bgOf('s04')], fx: 'dim' });
+  if (f.art === 'ember') return Object.assign({}, f, { bg, o: { p: 0.24 }, fx: 'zoom', glow: [52, 62] });
+  if (f.art === 'arrive') return Object.assign({}, f, { bg, o: { p: 0.55 }, fx: 'out' });
+  if (f.art === 'village') return Object.assign({}, f, { bg, fx: 'out' });
+  return f;
+});
 function wall(icon, title, text) {
   $('main').hidden = true; $('login').hidden = true; const b = $('boot'); b.hidden = false;
   b.innerHTML = '<div class="boot-card"><div class="wall-ic">' + icon + '</div><h1>' + esc(title) + '</h1><p>' + nl2br(text) + '</p><button class="btn ghost" id="wallOut">다른 이름으로 들어가기</button></div>';
@@ -188,6 +227,7 @@ function bindMain() {
   $('pill').addEventListener('click', () => { SFX.tap(); gaugeSheet(); });
   $('fuel').addEventListener('click', () => { SFX.tap(); fuelSheet(); });
   $('talkBtn').addEventListener('click', () => { if (A.near) onTalk(A.near); });
+  $('btnPlace').addEventListener('click', () => { SFX.tap(); placeSheet(); });
   bindJoy(); bindKeys();
 }
 /* ---------- 키보드 (컴퓨터·키보드 붙인 패드) ----------
@@ -217,7 +257,7 @@ async function showTown() {
     try {
       A.VM = A.VM || await import('./village.js');
       if (!A.VM.webglOK()) throw new Error('no webgl');
-      if (!A.V) A.V = A.VM.createVillage($('gl'), A.stage, { ch: A.me.ch, onTalk, onNear: (k) => { A.near = k; paintNear(); }, busy: uiBusy, onKey: () => document.body.classList.add('kbd') });
+      if (!A.V) A.V = A.VM.createVillage($('gl'), A.stage, { area: A.area, ch: A.me.ch, onTalk, onNear: (k) => { A.near = k; paintNear(); }, busy: uiBusy, onKey: () => document.body.classList.add('kbd') });
       A.V.start();
     } catch (e) { console.warn('[3D] 간단 보기로 바꿉니다', e); A.simple = true; document.body.dataset.view = 'list'; }
   }
@@ -230,7 +270,7 @@ function paint() {
   const g = gauge(), inf = info(), d = dayDef(), f = myFuel(), lit = !!A.cfg.lit;
   // 위 줄: 등불 게이지 + 오늘 내 불씨
   const dayTxt = inf.idx ? (inf.over ? '기간 끝' : inf.idx + '일째') : '';
-  $('pillName').textContent = '🏮 ' + (innerWidth < 560 && dayTxt ? dayTxt : A.stage.name + (dayTxt ? ' · ' + dayTxt : ''));   // 휴대폰은 좁아서 날짜만
+  $('pillName').textContent = (A.area === 'town' || A.view === 'map' ? '🏮 ' : (areas()[A.area].icon || '📍') + ' ') + (innerWidth < 560 && dayTxt ? dayTxt : (A.view === 'map' ? A.stage.name : areaName(A.area)) + (dayTxt ? ' · ' + dayTxt : ''));   // 휴대폰은 좁아서 날짜만
   $('pillBar').style.width = (g.p * 100).toFixed(1) + '%'; $('pillNum').textContent = g.total + ' / ' + g.target;
   $('pill').classList.toggle('full', g.p >= 1);
   $('fuel').innerHTML = '<span>오늘 내 불씨</span><b>' + f.sum + '</b><small>/ ' + f.capSum + '</small>';
@@ -249,14 +289,17 @@ function paint() {
   if (A.V && A.view === 'town' && !A.simple) {
     A.V.setGauge(g.p);
     const pl = (A.pub || {}).pillars, mx = pl ? Math.max(1, ...[1, 2, 3, 4].map((i) => (pl.best || {})[i] || 0)) : 1;
-    A.V.setState({ marks, gate: inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, pillars: [1, 2, 3, 4].map((i) => (pl ? ((pl.best || {})[i] || 0) / mx : 0) * (inf.idx >= 2 ? 1 : 0)) });
+    const ex = { town: true }, found = {}; Object.keys(areas()).forEach((id) => { ex[id] = areaOpen(id); (((areas()[id].layout || {}).finds) || []).forEach((f) => { if (seen(f.id)) found[f.id] = true; }); });
+    const gp = myGroup(), lamps = Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001));      // 옛 등불지기 터: 우리 모둠이 세운 만큼 석등이 켜진다
+    A.V.setState({ marks, gate: inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, exits: ex, found,
+      pillars: A.area === 'ruin' ? [0, 1, 2, 3].map((i) => (i < lamps ? 1 : 0)) : [1, 2, 3, 4].map((i) => (pl ? ((pl.best || {})[i] || 0) / mx : 0) * (inf.idx >= 2 ? 1 : 0)) });
   }
   if (A.view === 'town' && A.simple) paintList(marks, g, d, inf);
   paintNear();
 }
 function npcMarks() {
   const m = {}, inf = info(), f = myFuel();
-  openQuests().forEach((q) => { if (!isDone(q)) m[q.npc] = 'todo'; });
+  openQuests().forEach((q) => { if (isDone(q)) return; if (q.type === 'errand' && seen(q.s1) && !seen(q.s2)) m[q.via] = 'todo'; else m[q.npc] = 'todo'; });
   if (inf.live && f.duty < f.cap.duty) m.hanul = 'todo';
   return m;
 }
@@ -264,17 +307,22 @@ function paintNear() {
   const b = $('talkBtn'), k = A.view === 'town' && !A.simple && !A.talking ? A.near : null;
   if (!k) { b.hidden = true; return; }
   const n = (A.stage.npcs || {})[k];
-  b.textContent = k === 'lantern' ? '🏮 등불 살펴보기' : k === 'gate' ? '🚪 문 살펴보기' : '💬 ' + (n ? n.name : '') + '에게 말 걸기';
+  b.textContent = k === 'lantern' ? '🏮 등불 살펴보기' : k === 'gate' ? '🚪 문 살펴보기' : k.startsWith('to:') ? (areaOpen(k.slice(3)) ? '➜ ' + areaName(k.slice(3)) + '(으)로 가기' : '🔒 ' + areaName(k.slice(3))) : k.startsWith('find:') ? '📜 두루마리 줍기' : k.startsWith('spot:') ? '🗿 석등 살펴보기' : '💬 ' + (n ? n.name : '') + '에게 말 걸기';
   b.hidden = false;
 }
 /* 간단 보기: 3D 없이 목록으로 (휴대폰·느린 기기·전자칠판) */
 function paintList(marks, g, d, inf) {
   const st = A.stage, row = (key, icon, name, sub, mark) => '<button class="p-row" data-k="' + key + '"><span class="p-face">' + icon + '</span><span class="p-txt"><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span>' + (mark ? '<i class="p-mark">!</i>' : '<i class="p-go">›</i>') + '</button>';
-  let html = '<div class="l-art">' + bgArt(bgOf(A.cfg.stage), A.cfg.lit ? 1 : g.p) + '</div><div class="l-body"><h2>' + esc(st.name) + (d ? ' · ' + esc(d.title) : '') + '</h2>';
+  let html = '<div class="l-art">' + bgArt(bgOf(A.cfg.stage), A.cfg.lit ? 1 : g.p) + '</div><div class="l-body"><h2>' + esc(areaName(A.area)) + (d && A.area === 'town' ? ' · ' + esc(d.title) : '') + '</h2>';
   html += '<p class="l-sub">' + (A.cfg.lit ? '등불이 다시 켜졌어요.' : inf.live ? '만나고 싶은 사람을 눌러요.' : inf.idx === 0 ? dayLabel(A.cfg.start) + '에 시작해요.' : '오늘은 쉬는 날이에요. 둘러볼 수 있어요.') + '</p><div class="p-list">';
-  html += row('lantern', '🏮', '광장 등불', '불씨 ' + g.total + ' / ' + g.target, false);
-  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if (!n.pos && !n.on) return; html += row(k, avatar(k, { sleep: k === 'dasom' && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
-  if (inf.idx >= (A.cfg.gateDay || 99)) html += row('gate', '🚪', '모두의 문', A.cfg.gateOpen ? '문이 열렸어요' : '손자국이 가득한 돌문', false);
+  const ar = A.area, town = ar === 'town', lay = town ? st.layout || {} : (areas()[ar] || {}).layout || {};
+  if (town) html += row('lantern', '🏮', '광장 등불', '불씨 ' + g.total + ' / ' + g.target, false);
+  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if ((!n.pos && !n.on) || (n.area || 'town') !== ar) return; html += row(k, avatar(k, { sleep: k === 'dasom' && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
+  // 간단 보기에서는 걸어 다니는 대신 목록에서 고른다: 두루마리는 한 번에 하나씩 '살펴보기', 석등·나가는 길은 줄마다
+  { const left = (lay.finds || []).filter((f) => !seen(f.id)); if (left.length) html += row('find:' + left[0].id, '📜', '주변 살펴보기', '반짝이는 것이 ' + left.length + '개 보여요', true); }
+  (lay.spots || []).forEach((sp) => { html += row('spot:' + sp.id, '🗿', sp.id + '번 석등', '꺼진 석등', false); });
+  if (ar === 'hill' && inf.idx >= (A.cfg.gateDay || 99)) html += row('gate', '🚪', '모두의 문', A.cfg.gateOpen ? '문이 열렸어요' : '손자국이 가득한 돌문', false);
+  (lay.exits || []).forEach((e) => { const open = areaOpen(e.to); html += row('to:' + e.to, open ? '➜' : '🔒', e.label, open ? '이 길로 가요' : '아직 안개가 짙어요', false); });
   html += '</div></div>';
   const el = $('listv'); el.innerHTML = html;
   el.querySelectorAll('.p-row').forEach((b) => b.addEventListener('click', () => { SFX.tap(); onTalk(b.dataset.k); }));
@@ -317,6 +365,11 @@ async function onTalk(key) {
   if (A.talking) return;
   const st = A.stage, inf = info();
   if (key === 'lantern') { await say(st.lantern); return gaugeSheet(); }
+  if (key.startsWith('to:')) { const id = key.slice(3); if (areaOpen(id)) return travel(id); return say(id === 'hill' ? st.closedHill : st.closed); }
+  if (key.startsWith('find:')) return pickFind(key.slice(5));
+  if (key.startsWith('spot:')) { const q = qdef('a3_ruin'); return q ? runQuest(q, { spot: key.slice(5) }) : null; }
+  { const e = openQuests().find((q) => q.type === 'errand' && q.via === key && !isDone(q));      // 심부름: 받는 사람
+    if (e) { if (!seen(e.s1)) return say([{ who: key, t: '나에게 볼일이 있다고?\n아직 받은 것이 없는걸.' }]); if (!seen(e.s2)) { await say(e.talkVia); await markSeen(e.s2); toast('✉️ 편지를 전했어요. ' + st.npcs[e.npc].name + '에게 돌아가요.', 3800); SFX.ember(); return paint(); } return say([{ who: key, t: '답장은 ' + st.npcs[e.npc].name + '에게 적어 다오.' }]); } }
   if (key === 'gate') {
     if (A.cfg.gateOpen) return diaryShow(false);
     return say((A.pub || {}).gateDate ? st.gate.ready : st.gate.wait, null);
@@ -345,14 +398,22 @@ function qCard(q) {
 function bindCards(s) { s.el.querySelectorAll('.q-card').forEach((b) => b.addEventListener('click', () => { SFX.tap(); s.close(); runQuest(qdef(b.dataset.q)); })); }
 
 /* ================= 퀘스트 ================= */
-async function runQuest(q) {
+async function runQuest(q, ctx) {
   if (!q) return;
   const inf = info(), done = q.kind !== 'duty' && isDone(q);
   if (done) { await say(q.talkDone); return doneSheet(q); }
-  if (!(q.kind === 'duty' && myFuel().duty >= 1)) await say(q.talk);     // 불씨 당번은 오늘 하나라도 했으면 인사를 건너뛴다
+  const quiet = (q.kind === 'duty' && myFuel().duty >= 1) || (q.type === 'find' && foundN(q) > 0) || (q.type === 'errand' && seen(q.s1)) || (ctx && ctx.spot && seen('rin'));
+  if (!quiet) { await say(q.talk); if (q.type === 'spot') markSeen('rin'); }     // 불씨 당번은 오늘 하나라도 했으면, 장소 퀘스트는 한 번 들었으면 인사를 건너뛴다
   if (!A.cfg.open) return toast('지금은 마을이 닫혀 있어요.');
   if (!inf.live && q.kind !== 'none') return toast(inf.idx === 0 ? dayLabel(A.cfg.start) + '부터 할 수 있어요.' : '오늘은 쉬는 날이에요. 학교 가는 날에 해요.');
-  const F = FORMS[q.type] || FORMS.check; F(q);
+  const F = FORMS[q.type] || FORMS.check; F(q, ctx || {});
+}
+/** 두루마리 줍기 (냇가 나루): 주운 것은 lantern/me/seen 에 적는다 */
+async function pickFind(id) {
+  if (seen(id)) return; const q = openQuests().find((x) => (x.finds || []).indexOf(id) >= 0) || qdef('a1_find');
+  await markSeen(id); SFX.ember(); paint();
+  const n = q ? foundN(q) : 0, all = q ? q.finds.length : 0, npc = q ? (A.stage.npcs[q.npc] || {}).name : '';
+  sheet('<h2 class="sh-title">📜 쪽지를 찾았어요' + (all ? ' (' + n + ' / ' + all + ')' : '') + '</h2><p class="note-box">' + esc((A.stage.notes || {})[id] || '') + '</p>' + (all && n >= all ? '<p class="f-note">다 모았어요! ' + esc(npc) + '에게 가져가요.</p>' : '') + '<button class="btn primary wide" data-close>챙겼어요</button>');
 }
 function head(q) {
   const k = KIND[q.kind] || KIND.none;
@@ -408,6 +469,32 @@ const FORMS = {
   text(q) {
     const s = sheet(head(q) + textForm(q) + okBtn()), t = bindCount(s, q), b = s.el.querySelector('#fOk');
     b.addEventListener('click', () => { const v = t.value.trim(); if (v.length < (q.min || 2)) return fail(s, (q.min || 2) + '글자 이상 적어 주세요.'); guard(s, b, () => complete(q, v)); });
+  },
+  /* 📜 찾기: 다 찾으면 건넨다. 덜 찾았으면 몇 개 남았는지만 */
+  find(q) {
+    const n = foundN(q), all = q.finds.length, here = A.area === q.area;
+    const dots = '<div class="duty-box"><div class="duty-dots">' + q.finds.map((f) => '<i class="' + (seen(f) ? 'on' : '') + '">📜</i>').join('') + '</div><p>' + (n >= all ? '쪽지를 다 모았어요!' : n + '장 찾았어요. ' + (all - n) + '장 더 찾아요.') + '</p></div>';
+    if (n < all) return sheet(head(q) + dots + '<p class="f-note">' + (here ? '반짝이는 두루마리를 찾아 가까이 가요.' : '📍 ' + esc(areaName(q.area)) + '에서 찾아요.') + '</p><button class="btn primary wide" data-close>찾으러 갈게요</button>');
+    if (!here) return sheet(head(q) + dots + '<p class="f-note">📍 ' + esc(areaName(q.area)) + '의 ' + esc(A.stage.npcs[q.npc].name) + '에게 가져가요.</p><button class="btn primary wide" data-close>알겠어요</button>');
+    const s = sheet(head(q) + dots + '<span class="f-err" hidden></span>' + okBtn('쪽지를 건네요')), b = s.el.querySelector('#fOk');
+    b.addEventListener('click', () => guard(s, b, () => complete(q, n)));
+  },
+  /* ✉️ 심부름: 받기 → 다른 장소의 사람에게 전하기 → 돌아와 답장 쓰기 */
+  async errand(q) {
+    const st = A.stage, via = st.npcs[q.via].name, where = areaName(q.area);
+    if (A.area !== 'town') return sheet(head(q) + '<p class="f-note">' + (seen(q.s1) && !seen(q.s2) ? '✉️ ' + esc(where) + '의 ' + esc(via) + '에게 편지를 전해요.' : '🏮 마을의 ' + esc(st.npcs[q.npc].name) + '에게 가요.') + '</p><button class="btn primary wide" data-close>알겠어요</button>');
+    if (!seen(q.s1)) { await markSeen(q.s1); SFX.ember(); paint(); return sheet('<h2 class="sh-title">✉️ 편지를 받았어요</h2><p class="q-text">📍 ' + esc(where) + ' 맨 위에 계신 ' + esc(via) + '에게 전해 주세요.</p><button class="btn primary wide" data-close>다녀올게요</button>'); }
+    if (!seen(q.s2)) { await say(q.talkWait); return; }
+    await say(q.talkBack);
+    const s = sheet(head(q) + textForm(q) + okBtn('답장을 맡겨요')), t = bindCount(s, q), b = s.el.querySelector('#fOk');
+    b.addEventListener('click', () => { const v = t.value.trim(); if (v.length < (q.min || 2)) return fail(s, (q.min || 2) + '글자 이상 적어 주세요.'); guard(s, b, () => complete(q, v)); });
+  },
+  /* 🗿 석등 세우기(모둠): 석등 하나를 맡고 모둠을 위한 다짐 한 줄 → 모둠이 다 하면 네 석등이 모두 켜진다 */
+  spot(q, ctx) {
+    const gp = myGroup(), bar = '<div class="duty-box"><div class="duty-dots">' + [0, 1, 2, 3].map((i) => '<i class="' + (i < Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001)) ? 'on' : '') + '">🏮</i>').join('') + '</div><p>' + (A.gid ? '우리 모둠 ' + gp[1] + '명 가운데 ' + gp[0] + '명이 석등을 맡았어요.' : '모둠 친구가 모두 맡으면 넷 다 켜져요.') + '</p></div>';
+    if (!ctx.spot) return sheet(head(q) + bar + '<p class="f-note">📍 ' + esc(areaName(q.area)) + '에서 석등 하나를 골라 가까이 가요.</p><button class="btn primary wide" data-close>알겠어요</button>');
+    const s = sheet(head(q) + bar + '<p class="f-note">🗿 ' + esc(ctx.spot) + '번 석등을 맡아요.</p>' + textForm(q) + okBtn('석등을 맡을게요')), t = bindCount(s, q), b = s.el.querySelector('#fOk');
+    b.addEventListener('click', () => { const v = t.value.trim(); if (v.length < (q.min || 2)) return fail(s, (q.min || 2) + '글자 이상 적어 주세요.'); guard(s, b, () => complete(q, ctx.spot + '|' + v)); });
   },
   check(q) {
     const s = sheet(head(q) + '<span class="f-err" hidden></span>' + okBtn('했어요') + '<button class="btn ghost wide" data-close>나중에 할게요</button>'), b = s.el.querySelector('#fOk');

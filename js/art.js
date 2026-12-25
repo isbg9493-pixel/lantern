@@ -29,6 +29,10 @@ const AV = {
     <ellipse cx="48" cy="60" rx="15" ry="12" fill="#F3DDBF"/>${EYE}<ellipse cx="48" cy="58" rx="3" ry="2.2" fill="#3A2A22"/>
     <path d="M43 64q5 4 10 0" stroke="#3A2A22" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="45.5" y="64" width="5" height="5" rx="1" fill="#fff"/>
     <circle cx="31" cy="60" r="5" fill="#F4A6A0" opacity=".55"/><circle cx="65" cy="60" r="5" fill="#F4A6A0" opacity=".55"/>`,
+  mir: () => `${face(EYE, SMILE)}${CHEEK}<path d="M18 44c6-18 18-24 30-24s24 6 30 24c-10-6-20-8-30-8s-20 2-30 8z" fill="#D9B36A"/><path d="M14 46h68" stroke="#B98F45" stroke-width="5" stroke-linecap="round"/>
+    <path d="M30 82c4-8 12-10 18-10s14 2 18 10z" fill="#4FA3C7"/>`,
+  sol: () => `${face(EYE, '')}<path d="M28 60c2 16 10 24 20 24s18-8 20-24c-6 5-12 7-20 7s-14-2-20-7z" fill="#EDEDED"/><path d="M41 63q7 4 14 0" stroke="#B9B9B9" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M26 40c2-12 10-18 22-18s20 6 22 18c-8-3-14-4-22-4s-14 1-22 4z" fill="#EDEDED"/><path d="M30 82c4-8 12-10 18-10s14 2 18 10z" fill="#7C9A6A"/>`,
   garam: () => `${face(EYE, '')}<path d="M26 58c0 18 10 26 22 26s22-8 22-26c-6 6-14 8-22 8s-16-2-22-8z" fill="#F2F2F2"/>
     <path d="M40 62q8 5 16 0" stroke="#B9B9B9" stroke-width="2" fill="none" stroke-linecap="round"/>
     <path d="M20 44h56l-8-6c-2-10-10-16-20-16s-18 6-20 16z" fill="#6F8499"/><rect x="20" y="42" width="56" height="5" rx="2.5" fill="#56697C"/>`

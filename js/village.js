@@ -216,7 +216,10 @@ export function webglOK() {
 
 export function createVillage(canvas, stage, opt) {
   opt = opt || {};
-  const L = stage.layout || {}, R = rnd(20261225);
+  // 구역: 'town'(거점 마을 — 스테이지 파일의 places·layout) 또는 stage.areas[이름]. 마을 사람은 npcs 의 area 로 가른다
+  const AREA = opt.area || 'town', DEF = AREA === 'town' ? stage : Object.assign({ places: {}, layout: {} }, (stage.areas || {})[AREA]);
+  const L = DEF.layout || {}, R = rnd(20261225 + AREA.length * 7 + AREA.charCodeAt(0));
+  const TR = L.terrain || 'town', CENTER = TR === 'town';      // 광장·화톳불·큰 등불은 거점 마을에만
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x2a2a55, 24, 80);
@@ -225,9 +228,20 @@ export function createVillage(canvas, stage, opt) {
   const sun = new THREE.DirectionalLight(0xffd9a8, 0.4); sun.position.set(-14, 18, 12); scene.add(sun);
 
   /* ---------- 땅 높낮이 ---------- */
-  const BR = L.bridge || { x: 2, z0: 20.4, z1: 33.6 }, WATER_Y = -0.6;
+  const BR = TR === 'town' ? (L.bridge || { x: 2, z0: 20.4, z1: 33.6 }) : { x: 9999, z0: 9999, z1: 10000 }, WATER_Y = -0.6;
   const hills = L.hills || [];
+  /** 구역마다 땅 모양이 다르다: river 냇가(서쪽이 물) · pass 굽이굽이 오르는 고갯길 · ruin 숲속 빈터(둘레가 높다) · hill 돌계단 위 마루 */
+  function gyArea(x, z) {
+    const n = 0.25 * Math.sin(x * 0.23 + 1) * Math.cos(z * 0.19); let h;
+    if (TR === 'river') { const rv = sm((-12 + 3 * Math.sin(z * 0.13) - x) / 4); h = (0.3 + n) * (1 - rv) - 1.3 * rv + 2.6 * sm((-x - 36) / 6) + 1.8 * sm((Math.hypot(x - 8, z) - 27) / 8) * (1 - rv); }
+    else if (TR === 'pass') h = 10 * sm((18 - z) / 52) + 3.2 * sm((Math.abs(x - 7 * Math.sin(z * 0.11)) - 6.5) / 7) + n;
+    else if (TR === 'ruin') { const r = Math.hypot(x, z); h = 2.8 * sm((r - 15) / 10) + n * sm((r - 6) / 6); }
+    else h = 7 * sm((10 - z) / 22) + 2.5 * sm((Math.abs(x) - 9) / 8) + n * 0.6;
+    for (const q of hills) { const d = Math.hypot(x - q.x, z - q.z) / q.r; if (d < 1) h += q.h * sm(1 - d); }
+    return h;
+  }
   function gy(x, z) {
+    if (TR !== 'town') return gyArea(x, z);
     const r = Math.hypot(x, z);
     let h = 2.6 * sm((-z - 7) / 17) + 1.3 * sm((Math.abs(x) - 13) / 14) + 0.22 * Math.sin(x * 0.23 + 1) * Math.cos(z * 0.19);
     for (const q of hills) { const d = Math.hypot(x - q.x, z - q.z) / q.r; if (d < 1) h += q.h * sm(1 - d); }
@@ -247,7 +261,9 @@ export function createVillage(canvas, stage, opt) {
     }
     return best;
   }
-  const walkY = (x, z) => { const g = Math.abs(x - BR.x) < 1.5 && z > BR.z0 && z < BR.z1 ? Math.max(gy(x, z), deckY(z)) : gy(x, z); return terr.length ? Math.max(g, terrY(x, z)) : g; };
+  const decks = L.decks || [];      // 나루터 널판 같은 것: {x0, x1, z0, z1, y}
+  const deckAt = (x, z) => { for (const d of decks) if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.y; return -99; };
+  const walkY = (x, z) => { let g = Math.abs(x - BR.x) < 1.5 && z > BR.z0 && z < BR.z1 ? Math.max(gy(x, z), deckY(z)) : gy(x, z); if (decks.length) g = Math.max(g, deckAt(x, z)); return terr.length ? Math.max(g, terrY(x, z)) : g; };
 
   /* ---------- 재질 ---------- */
   const texTile = tileTex(), texStone = stoneTex(), texLat = latticeTex(), mats = {};
@@ -276,7 +292,7 @@ export function createVillage(canvas, stage, opt) {
 
   /* ---------- 건물 자리 ---------- */
   const PL = {};
-  Object.keys(stage.places || {}).forEach((id) => { const p = stage.places[id], ry = THREE.MathUtils.degToRad(p.r || 0), lift = p.lift || 0; PL[id] = { id, p, ry, lift, y: gy(p.x, p.z) + lift, c: Math.cos(ry), s: Math.sin(ry) }; });
+  Object.keys(DEF.places || {}).forEach((id) => { const p = DEF.places[id], ry = THREE.MathUtils.degToRad(p.r || 0), lift = p.lift || 0; PL[id] = { id, p, ry, lift, y: gy(p.x, p.z) + lift, c: Math.cos(ry), s: Math.sin(ry) }; });
   /** 건물 기준 자리(lx, lz) → 마을 자리 */
   const fromPlace = (pl, lx, lz) => [pl.p.x + lx * pl.c + lz * pl.s, pl.p.z - lx * pl.s + lz * pl.c];
 
@@ -285,18 +301,18 @@ export function createVillage(canvas, stage, opt) {
   const curve = (pts) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(Math.max(8, Math.round(pts.reduce((a, p, i) => a + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0) / 0.55)));
   const paths = [];
   Object.values(PL).forEach((pl) => {      // 광장에서 건물 계단 앞까지 살짝 휜 길
-    if (pl.p.type === 'hut') return;
+    if (pl.p.type === 'hut' || !CENTER) return;
     const pad = padOf(pl.p.type), sx = pl.p.type === 'shop' ? -1.6 : pl.p.type === 'workshop' ? -1.5 : 0, [ex, ez] = fromPlace(pl, sx, pad[1] / 2 + (pl.p.type === 'gate' ? 1 : 2.6)), a = Math.atan2(ex, ez);
     const sxp = Math.sin(a) * (plazaR - 0.6), szp = Math.cos(a) * (plazaR - 0.6), mx = (sxp + ex) / 2, mz = (szp + ez) / 2, k = pl.p.bend == null ? 0.12 : pl.p.bend;
     paths.push({ w: pl.p.type === 'gate' ? 2.2 : 2.6, pts: curve([[sxp, szp], [mx - (ez - szp) * k, mz + (ex - sxp) * k], [ex, ez]]) });
   });
   (L.paths || []).forEach((p) => paths.push({ w: p.w || 2.6, pts: curve(p.pts) }));
-  paths.push({ w: 3, pts: curve([[0.4, plazaR - 0.6], [1.6, 14.5], [BR.x, BR.z0 + 0.6]]) });      // 마을 들머리 → 나무다리
+  if (CENTER) paths.push({ w: 3, pts: curve([[0.4, plazaR - 0.6], [1.6, 14.5], [BR.x, BR.z0 + 0.6]]) });      // 마을 들머리 → 나무다리
   const groundTex = canvasTex(2048, 2048, (c, W) => {
     const k = W / GS, X = (x) => (x + GS / 2) * k, G = rnd(11);
     c.fillStyle = '#6f9a5c'; c.fillRect(0, 0, W, W);
     for (let i = 0; i < 2600; i++) { const x = G() * W, y = G() * W, r = 10 + G() * 46; c.fillStyle = ['rgba(92,138,78,.28)', 'rgba(132,170,98,.24)', 'rgba(74,120,72,.22)', 'rgba(150,180,104,.18)'][(G() * 4) | 0]; c.beginPath(); c.ellipse(x, y, r, r * (0.5 + G() * 0.5), G() * 3, 0, 7); c.fill(); }
-    { const g = c.createLinearGradient(0, X(19.5), 0, X(23)); g.addColorStop(0, 'rgba(120,110,84,0)'); g.addColorStop(1, 'rgba(120,110,84,.9)'); c.fillStyle = g; c.fillRect(0, X(19.5), W, X(34) - X(19.5)); }   // 냇가 흙
+    if (CENTER) { const g = c.createLinearGradient(0, X(19.5), 0, X(23)); g.addColorStop(0, 'rgba(120,110,84,0)'); g.addColorStop(1, 'rgba(120,110,84,.9)'); c.fillStyle = g; c.fillRect(0, X(19.5), W, X(34) - X(19.5)); }   // 냇가 흙
     const cols = ['#a39d91', '#948e81', '#aea89c', '#877f73', '#9b9488', '#b3aa98'];
     const stone = (x, z, w, h, rot) => { c.save(); c.translate(X(x), X(z)); c.rotate(rot); c.fillStyle = cols[(G() * cols.length) | 0]; rr(c, (-w / 2) * k, (-h / 2) * k, w * k, h * k, Math.min(w, h) * k * 0.32); c.fill(); c.strokeStyle = 'rgba(52,46,38,.55)'; c.lineWidth = 2; c.stroke(); c.restore(); };
     c.lineCap = c.lineJoin = 'round';
@@ -304,11 +320,14 @@ export function createVillage(canvas, stage, opt) {
       c.strokeStyle = '#6d6a5e'; c.lineWidth = (p.w + 0.5) * k; c.beginPath(); p.pts.forEach((v, i) => (i ? c.lineTo(X(v.x), X(v.z)) : c.moveTo(X(v.x), X(v.z)))); c.stroke();
       for (let i = 1; i < p.pts.length; i++) { const a = p.pts[i - 1], b = p.pts[i], rot = Math.atan2(b.z - a.z, b.x - a.x), nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1, n = Math.round(p.w / 0.66); for (let j = 0; j < n; j++) { const o = ((j + 0.5) / n - 0.5) * p.w + (G() - 0.5) * 0.12; stone(b.x + (nx / nl) * o + (G() - 0.5) * 0.1, b.z + (nz / nl) * o + (G() - 0.5) * 0.1, 0.5 + G() * 0.14, 0.52 + G() * 0.14, rot + (G() - 0.5) * 0.3); } }
     });
+    if (TR === 'river') { for (let z = -48; z < 48; z += 0.6) { const bx = -12 + 3 * Math.sin(z * 0.13); c.fillStyle = 'rgba(214,196,150,.8)'; c.fillRect(X(bx - 6), X(z), 8.5 * k, 0.7 * k); } }      // 냇가 모래톱
+    if (CENTER) {
     c.fillStyle = '#6d6a5e'; c.beginPath(); c.arc(X(0), X(0), (plazaR + 0.25) * k, 0, 7); c.fill();      // 광장: 동심원 박석
     for (let r = plazaR - 0.4; r > 4.8; r -= 0.74) { const n = Math.round((2 * Math.PI * r) / 1.02), off = G() * 6; for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; stone(Math.sin(a) * r, Math.cos(a) * r, 0.62 + G() * 0.1, 0.9 + G() * 0.08, -a + (G() - 0.5) * 0.08); } }
     c.fillStyle = '#5f8a52'; c.beginPath(); c.arc(X(0), X(0), 4.55 * k, 0, 7); c.fill(); c.fillStyle = 'rgba(132,170,98,.5)'; for (let i = 0; i < 60; i++) { const a = G() * 7, r = G() * 4.3; c.beginPath(); c.arc(X(Math.sin(a) * r), X(Math.cos(a) * r), 8 + G() * 10, 0, 7); c.fill(); }
     { const r = 4.55, n = 30; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; stone(Math.sin(a) * r, Math.cos(a) * r, 0.5, 0.9, -a); } }
-    for (let i = 0; i < 520; i++) { const a = G() * 7, r = 5 + G() * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (r < plazaR + 0.6 || z > 20) continue; c.fillStyle = ['#f6d65a', '#fff6d8', '#f2a6c2', '#f6d65a'][(G() * 4) | 0]; c.beginPath(); c.arc(X(x), X(z), 2.2 + G() * 1.8, 0, 7); c.fill(); }   // 들꽃
+    }
+    for (let i = 0; i < 520; i++) { const a = G() * 7, r = 5 + G() * 34, x = Math.sin(a) * r, z = Math.cos(a) * r; if (CENTER && (r < plazaR + 0.6 || z > 20)) continue; c.fillStyle = ['#f6d65a', '#fff6d8', '#f2a6c2', '#f6d65a'][(G() * 4) | 0]; c.beginPath(); c.arc(X(x), X(z), 2.2 + G() * 1.8, 0, 7); c.fill(); }   // 들꽃
   });
   groundTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const groundM = toon(0xffffff, { map: groundTex });
@@ -324,7 +343,7 @@ export function createVillage(canvas, stage, opt) {
   { const n = 64, W2 = 320, pos = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = (i / n - 0.5) * W2, z = (j / n - 0.5) * W2; pos.push(x, gy(x, z) - 0.15, z); }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * W2, z = ((j + 0.5) / n - 0.5) * W2; if (Math.abs(x) < GS / 2 - 5 && Math.abs(z) < GS / 2 - 5) continue; const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, farM)); }
-  const waterM = new THREE.MeshBasicMaterial({ color: 0x2c4a86, transparent: true, opacity: 0.88 }); { const w = new THREE.Mesh(new THREE.PlaneGeometry(330, 18), waterM); w.rotation.x = -Math.PI / 2; w.position.set(0, WATER_Y, 27.5); scene.add(w); }
+  const waterM = new THREE.MeshBasicMaterial({ color: 0x2c4a86, transparent: true, opacity: 0.88 }); { const w = new THREE.Mesh(new THREE.PlaneGeometry(330, 330), waterM); w.rotation.x = -Math.PI / 2; w.position.set(0, WATER_Y, 0); scene.add(w); }
 
   /* ---------- 하늘 · 별 · 먼 산 ---------- */
   const skyU = { top: { value: C(0x1b2350) }, mid: { value: C(0x5a3f7d) }, hor: { value: C(0xe08a62) } };
@@ -336,17 +355,20 @@ export function createVillage(canvas, stage, opt) {
   { const p = []; for (let i = 0; i < 280; i++) { const a = R() * Math.PI * 2, e = 0.18 + R() * 1.3; p.push(Math.cos(a) * Math.cos(e) * 280, Math.sin(e) * 280, Math.sin(a) * Math.cos(e) * 280); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sky.add(new THREE.Points(g, starM)); }
   [['mt1', 86, 15, 24, 30], ['mt2', 132, 13, 44, 46]].forEach(([key, rad, n, hh, rr0], ri) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + ri * 0.4 + R() * 0.2, hgt = hh * (0.7 + R() * 0.6), r0 = rr0 * (0.8 + R() * 0.5); B.cone(key, r0, hgt, 6, Math.cos(a) * rad, hgt / 2 - 3, Math.sin(a) * rad, R() * 3); } });
 
-  /* ---------- 광장 한가운데: 돌 화톳불(불씨) + 큰 등불 + 깃대 ---------- */
+  /* ---------- 광장 한가운데: 돌 화톳불(불씨) + 큰 등불 + 깃대 ----------
+     거점 마을에만 있다. 다른 구역에서는 통째로 땅속 깊이 내려 둔다(밝기 계산 코드가 이 물건들을 쓰므로 만들기는 한다) */
+  const CG = new THREE.Group(); CG.position.y = CENTER ? 0 : -500; scene.add(CG); B.push(0, CENTER ? 0 : -500, 0, 0);
+  const cDot = (x, z, r) => { if (CENTER) solidDot(x, z, r); };
   const LX = 3.1, LZ = -0.7;      // 큰 등불 자리
   for (let row = 0; row < 2; row++) for (let i = 0; i < 12; i++) { const a = ((i + row * 0.5) / 12) * Math.PI * 2; B.box(i % 2 ? 0x8d8679 : 0x9d9688, 0.92, 0.5, 0.55, Math.sin(a) * 1.65, 0.25 + row * 0.5, Math.cos(a) * 1.65, a); }
   B.cyl('fire', 1.45, 1.45, 0.3, 16, 0, 0.75, 0); [0.6, -0.5, 1.9].forEach((r, i) => B.cyl(WOOD_D, 0.14, 0.14, 1.7, 6, (i - 1) * 0.4, 1.0, 0, Math.PI / 2 - 0.25, r));
-  const flames = [[0.5, 0.3, 1.5], [-0.5, -0.3, 1.25], [0.1, -0.6, 1.05], [-0.2, 0.6, 1.3]].map(([x, z, hgt], i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.4, hgt, 7), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb347 : 0xf2793b })); f.position.set(x, 0.9 + hgt / 2, z); f.userData.h = hgt; scene.add(f); return f; });
+  const flames = [[0.5, 0.3, 1.5], [-0.5, -0.3, 1.25], [0.1, -0.6, 1.05], [-0.2, 0.6, 1.3]].map(([x, z, hgt], i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.4, hgt, 7), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb347 : 0xf2793b })); f.position.set(x, 0.9 + hgt / 2, z); f.userData.h = hgt; CG.add(f); return f; });
   const texGlow = softTex('rgba(255,236,170,1)', 'rgba(242,169,59,.6)', 'rgba(242,169,59,0)');
-  const fireGlow = glowSprite(texGlow); fireGlow.position.set(0, 1.6, 0); scene.add(fireGlow);
-  const fireLight = new THREE.PointLight(0xff9a4a, 6, 26, 1.7); fireLight.position.set(0, 2.2, 0); scene.add(fireLight);
+  const fireGlow = glowSprite(texGlow); fireGlow.position.set(0, 1.6, 0); CG.add(fireGlow);
+  const fireLight = new THREE.PointLight(0xff9a4a, 6, 26, 1.7); fireLight.position.set(0, 2.2, 0); CG.add(fireLight);
   const EMB = 40, embPos = new Float32Array(EMB * 3), embSeed = []; for (let i = 0; i < EMB; i++) embSeed.push([R() * 6.28, 0.4 + R() * 1.3, R(), 0.5 + R()]);
   const embG = new THREE.BufferGeometry(); embG.setAttribute('position', new THREE.BufferAttribute(embPos, 3));
-  const embM = new THREE.PointsMaterial({ color: 0xffc56b, size: 0.34, map: texGlow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); scene.add(new THREE.Points(embG, embM));
+  const embM = new THREE.PointsMaterial({ color: 0xffc56b, size: 0.34, map: texGlow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); CG.add(new THREE.Points(embG, embM));
   // 큰 등불: 돌 받침 + 나무 기둥 + 등집(네 면이 밝아진다) + 작은 기와지붕
   B.push(LX, 0, LZ, 0.5);
   B.box('stone', 1.5, 0.4, 1.5, 0, 0.2, 0); B.box('stone', 1.05, 0.35, 1.05, 0, 0.55, 0); B.cyl(WOOD, 0.24, 0.3, 3.1, 8, 0, 2.25, 0);
@@ -355,21 +377,23 @@ export function createVillage(canvas, stage, opt) {
   B.geo('roof', roofGeo(2.9, 2.9, 0.85, 0.3), 0, 5.52, 0); B.box(TILE_D, 2.7, 0.12, 2.6, 0, 5.46, 0); B.ball(TILE_D, 0.2, 0, 6.5, 0);
   B.pop();
   const orbM = new THREE.MeshBasicMaterial({ color: 0x5a4a30, map: texLat });
-  { const o = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.24, 1.22), orbM); o.position.set(LX, 4.78, LZ); o.rotation.y = 0.5; scene.add(o); }
-  const lampGlow = glowSprite(texGlow); lampGlow.position.set(LX, 4.8, LZ); scene.add(lampGlow);
-  const lamp = new THREE.PointLight(0xffc56b, 0, 70, 1.6); lamp.position.set(LX, 5.2, LZ); scene.add(lamp);
-  solidDot(0, 0, 1.95); solidDot(LX, LZ, 0.8);
+  { const o = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.24, 1.22), orbM); o.position.set(LX, 4.78, LZ); o.rotation.y = 0.5; CG.add(o); }
+  const lampGlow = glowSprite(texGlow); lampGlow.position.set(LX, 4.8, LZ); CG.add(lampGlow);
+  const lamp = new THREE.PointLight(0xffc56b, 0, 70, 1.6); lamp.position.set(LX, 5.2, LZ); CG.add(lamp);
+  cDot(0, 0, 1.95); cDot(LX, LZ, 0.8);
   // 깃대와 깃발 — "이 마을을 지켜 낸 사람들"
-  const FX = -2.9, FZ = -0.5; B.cyl(WOOD, 0.1, 0.14, 8.4, 8, FX, 4.2, FZ); B.box('stone', 0.8, 0.4, 0.8, FX, 0.2, FZ); B.box(WOOD_D, 1.5, 0.08, 0.08, FX + 0.6, 7.9, FZ); solidDot(FX, FZ, 0.5);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.25, 10, 1), toon(0xffffff, { side: THREE.DoubleSide, map: canvasTex(128, 70, (c) => { c.fillStyle = '#2f3f73'; c.fillRect(0, 0, 128, 70); c.fillStyle = '#F2A93B'; c.fillRect(0, 0, 128, 6); c.fillRect(0, 64, 128, 6); c.beginPath(); c.moveTo(64, 12); c.quadraticCurveTo(84, 36, 74, 50); c.quadraticCurveTo(64, 60, 54, 50); c.quadraticCurveTo(44, 36, 64, 12); c.fill(); c.fillStyle = '#FFE9A8'; c.beginPath(); c.ellipse(64, 46, 6, 9, 0, 0, 7); c.fill(); }) })); flag.position.set(FX + 1.35, 7.2, FZ); scene.add(flag); const flag0 = flag.geometry.attributes.position.array.slice();
+  const FX = -2.9, FZ = -0.5; B.cyl(WOOD, 0.1, 0.14, 8.4, 8, FX, 4.2, FZ); B.box('stone', 0.8, 0.4, 0.8, FX, 0.2, FZ); B.box(WOOD_D, 1.5, 0.08, 0.08, FX + 0.6, 7.9, FZ); cDot(FX, FZ, 0.5);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.25, 10, 1), toon(0xffffff, { side: THREE.DoubleSide, map: canvasTex(128, 70, (c) => { c.fillStyle = '#2f3f73'; c.fillRect(0, 0, 128, 70); c.fillStyle = '#F2A93B'; c.fillRect(0, 0, 128, 6); c.fillRect(0, 64, 128, 6); c.beginPath(); c.moveTo(64, 12); c.quadraticCurveTo(84, 36, 74, 50); c.quadraticCurveTo(64, 60, 54, 50); c.quadraticCurveTo(44, 36, 64, 12); c.fill(); c.fillStyle = '#FFE9A8'; c.beginPath(); c.ellipse(64, 46, 6, 9, 0, 0, 7); c.fill(); }) })); flag.position.set(FX + 1.35, 7.2, FZ); CG.add(flag); const flag0 = flag.geometry.attributes.position.array.slice();
   // 네 석등 (우리 반 4원칙) — 불집이 밝아진다
   const PILS = [45, 135, 225, 315].map((d) => { const a = THREE.MathUtils.degToRad(d); return [Math.sin(a) * 6.7, Math.cos(a) * 6.7]; });
   PILS.forEach(([x, z], i) => {
     B.box('stone', 0.9, 0.3, 0.9, x, 0.15, z); B.cyl(0x9d9688, 0.2, 0.26, 1.5, 8, x, 1.05, z); B.box(0x8d8679, 0.8, 0.16, 0.8, x, 1.88, z); B.box('pil' + i, 0.56, 0.56, 0.56, x, 2.24, z);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.box(0x7c766b, 0.1, 0.56, 0.1, x + a * 0.29, 2.24, z + b * 0.29)); B.box(TILE, 1.05, 0.14, 1.05, x, 2.6, z); B.cone(TILE_D, 0.62, 0.5, 4, x, 2.9, z, Math.PI / 4);
-    const t = textSprite(String(i + 1), { size: 40, h: 0.46, bg: 'rgba(20,28,52,.7)' }); t.position.set(x, 3.75, z); scene.add(t); solidDot(x, z, 0.6);
+    const t = textSprite(String(i + 1), { size: 40, h: 0.46, bg: 'rgba(20,28,52,.7)' }); t.position.set(x, 3.75, z); CG.add(t); cDot(x, z, 0.6);
   });
-  { const pk = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 7.6, 10), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(1.3, 3.6, -0.3); pk.userData.key = 'lantern'; scene.add(pk); picks.push(pk); }
+  { const pk = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 7.6, 10), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(1.3, 3.6, -0.3); pk.userData.key = 'lantern'; CG.add(pk); picks.push(pk); }
+  B.pop();
+  if (!CENTER) picks.length = 0;
 
   /* ---------- 건물 · 담 · 장독 · 나무 ---------- */
   const labels = []; let bell = null, gateG = null, gateDoorM = null, gateGlow = null, wn = 0;
@@ -405,12 +429,64 @@ export function createVillage(canvas, stage, opt) {
   (L.lamps || []).forEach(([x, z, r], i) => lampAt(x, z, THREE.MathUtils.degToRad(r || 0), i));
   if (L.sign) { const s = L.sign, ry = THREE.MathUtils.degToRad(s.r || 0); B.push(s.x, gy(s.x, s.z), s.z, ry); B.box(WOOD_D, 0.16, 1.9, 0.16, -1, 0.95, 0); B.box(WOOD_D, 0.16, 1.9, 0.16, 1, 0.95, 0); B.box(WOOD, 2.5, 0.95, 0.12, 0, 1.4, 0); B.pop(); const tx = canvasTex(512, 196, (c) => { c.fillStyle = '#fff3d8'; c.font = '700 96px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.text || stage.name, 256, 104, 480); }); const t = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.88), new THREE.MeshBasicMaterial({ map: tx, transparent: true })); t.position.set(s.x + Math.sin(ry) * 0.08, gy(s.x, s.z) + 1.4, s.z + Math.cos(ry) * 0.08); t.rotation.y = ry; scene.add(t); solidDot(s.x, s.z, 1); }
   // 나무다리 (마을 들머리)
-  { const n = 12, len = BR.z1 - BR.z0; for (let i = 0; i < n; i++) { const z = BR.z0 + ((i + 0.5) / n) * len, sl = Math.atan2(deckY(z + 0.3) - deckY(z - 0.3), 0.6); B.box(i % 2 ? 0x7a5236 : 0x8a5f40, 2.8, 0.16, len / n + 0.12, BR.x, deckY(z) - 0.1, z, 0, -sl); if (i % 2 === 0) [-1, 1].forEach((s) => { B.box(0x9a3b2e, 0.14, 1, 0.14, BR.x + s * 1.35, deckY(z) + 0.4, z); }); [-1, 1].forEach((s) => B.box(0x9a3b2e, 0.1, 0.1, len / n + 0.14, BR.x + s * 1.35, deckY(z) + 0.85, z, 0, -sl)); } [BR.z0 + 2.5, BR.z1 - 2.5].forEach((z) => [-1, 1].forEach((s) => B.cyl(WOOD_D, 0.16, 0.16, 2.6, 6, BR.x + s * 1.2, -0.9, z))); }
+  if (CENTER) { const n = 12, len = BR.z1 - BR.z0; for (let i = 0; i < n; i++) { const z = BR.z0 + ((i + 0.5) / n) * len, sl = Math.atan2(deckY(z + 0.3) - deckY(z - 0.3), 0.6); B.box(i % 2 ? 0x7a5236 : 0x8a5f40, 2.8, 0.16, len / n + 0.12, BR.x, deckY(z) - 0.1, z, 0, -sl); if (i % 2 === 0) [-1, 1].forEach((s) => { B.box(0x9a3b2e, 0.14, 1, 0.14, BR.x + s * 1.35, deckY(z) + 0.4, z); }); [-1, 1].forEach((s) => B.box(0x9a3b2e, 0.1, 0.1, len / n + 0.14, BR.x + s * 1.35, deckY(z) + 0.85, z, 0, -sl)); } [BR.z0 + 2.5, BR.z1 - 2.5].forEach((z) => [-1, 1].forEach((s) => B.cyl(WOOD_D, 0.16, 0.16, 2.6, 6, BR.x + s * 1.2, -0.9, z))); }
   // 솔숲: 걸어 다니는 곳 바깥을 두른다
+  /** 걸을 수 있는 둘레 안으로 끌어온다 (구역마다 다르다) */
+  const BD = L.bound || { rx: 24, rz: 24, cx: 0, cz: 0 };
+  function bound(x, z) {
+    if (TR === 'pass') { z = Math.max(-33, Math.min(21, z)); const cx = 7 * Math.sin(z * 0.11); return [Math.max(cx - 6.3, Math.min(cx + 6.3, x)), z]; }
+    const e = ((x - BD.cx) / BD.rx) ** 2 + ((z - BD.cz) / BD.rz) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); x = BD.cx + (x - BD.cx) * k; z = BD.cz + (z - BD.cz) * k; } return [x, z];
+  }
+  if (!CENTER) {      // 숲: 걷는 곳 바깥을 두른다(물속은 빼고). 고갯길은 길 따라 벚나무
+    for (let i = 0; i < 230; i++) { const x = (R() - 0.5) * 92, z = (R() - 0.5) * 92, [bx, bz] = bound(x, z), d = Math.hypot(bx - x, bz - z); if (d < 1.5 || gy(x, z) < WATER_Y + 0.4 || Math.hypot(x - (L.start || [0, 0])[0], z - (L.start || [0, 0])[1]) < 11) continue; if (TR === 'pass' && d < 7 && i % 2) blossom(B, x, gy(x, z) - 0.1, z, i); else pine(B, x, gy(x, z) - 0.1, z, i); }
+  }
   const inWalk = (x, z) => (x / 30.5) ** 2 + ((z + 4.5) / 27.5) ** 2 < 1;
-  for (let i = 0; i < 150; i++) { const a = R() * Math.PI * 2, r = 30 + R() * 16, x = Math.cos(a) * r * 1.02, z = Math.sin(a) * r * 0.92 - 3; if (inWalk(x * 0.94, z * 0.94) || (z > 19 && z < 34) || Math.abs(x) > 46 || Math.abs(z) > 46) continue; pine(B, x, gy(x, z) - 0.1, z, i); }
+  for (let i = 0; i < (CENTER ? 150 : 0); i++) { const a = R() * Math.PI * 2, r = 30 + R() * 16, x = Math.cos(a) * r * 1.02, z = Math.sin(a) * r * 0.92 - 3; if (inWalk(x * 0.94, z * 0.94) || (z > 19 && z < 34) || Math.abs(x) > 46 || Math.abs(z) > 46) continue; pine(B, x, gy(x, z) - 0.1, z, i); }
   for (let i = 0; i < 70; i++) { const a = R() * Math.PI * 2, r = 48 + R() * 28, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 18 && z < 35) continue; pine(B, x, gy(x, z) - 0.2, z, i + 1); }
-  for (let i = 0; i < 26; i++) { const x = -44 + i * 3.5 + R() * 2, z = 35 + R() * 8; if (Math.abs(x - BR.x) > 3) pine(B, x, gy(x, z) - 0.1, z, i + 3); }
+  for (let i = 0; i < (CENTER ? 26 : 0); i++) { const x = -44 + i * 3.5 + R() * 2, z = 35 + R() * 8; if (Math.abs(x - BR.x) > 3) pine(B, x, gy(x, z) - 0.1, z, i + 3); }
+  /* ---------- 구역 소품 · 나가는 길 · 찾을 것 · 석등 터 ---------- */
+  const things = {};      // 말 걸 수 있는 것들(사람 빼고): {x, z, lim(닿는 거리), on()(지금 있는가)}
+  const addPick = (key, x, y, z, r, hh) => { const pk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hh, 8), new THREE.MeshBasicMaterial({ visible: false })); pk.position.set(x, y + hh / 2, z); pk.userData.key = key; scene.add(pk); picks.push(pk); return pk; };
+  decks.forEach((d) => { const w = d.x1 - d.x0, dd = d.z1 - d.z0, n = Math.max(2, Math.round(w / 0.9)); for (let i = 0; i < n; i++) B.box(i % 2 ? 0x7a5236 : 0x8a5f40, w / n + 0.04, 0.16, dd, d.x0 + ((i + 0.5) / n) * w, d.y - 0.08, (d.z0 + d.z1) / 2); for (let i = 0; i <= n; i += 3) [d.z0 + 0.15, d.z1 - 0.15].forEach((z) => B.cyl(WOOD_D, 0.14, 0.14, 2.6, 6, d.x0 + (i / n) * w, d.y - 1.1, z)); });
+  (L.props || []).forEach(([type, x, z, r, k]) => {
+    const y = Math.max(gy(x, z), type === 'boat' ? WATER_Y : -9), ry = THREE.MathUtils.degToRad(r || 0); k = k || 1; B.push(x, y, z, ry);
+    if (type === 'boat') { B.box(0x7a5236, 1.5, 0.5, 4.2, 0, 0.15, 0); B.box(0x5e4230, 1.7, 0.14, 4.4, 0, 0.44, 0); B.box(0x8a5f40, 1.2, 0.1, 0.4, 0, 0.5, -0.8); B.cyl(WOOD_D, 0.05, 0.05, 3.4, 5, 0.9, 0.7, 0.3, 1.2); }
+    else if (type === 'reeds') { for (let i = 0; i < 9; i++) { const a = i * 2.4, rr0 = 0.25 + (i % 3) * 0.3; B.cone(i % 2 ? 0x8aa85a : 0x6f9148, 0.09, 1.3 + (i % 4) * 0.25, 4, Math.cos(a) * rr0, 0.7, Math.sin(a) * rr0); if (i % 3 === 0) B.cyl(0x6b4a2e, 0.07, 0.07, 0.34, 5, Math.cos(a) * rr0, 1.5, Math.sin(a) * rr0); } }
+    else if (type === 'steps') { for (let i = 0; i < 6; i++) B.box(i % 2 ? 0x9d9684 : 0xaaa391, 3.4 * k, 0.3, 0.7, 0, 0.1 + i * 0.26, -i * 0.62); }
+    else if (type === 'altar') { B.box('stone', 3.2, 0.5, 3.2, 0, 0.25, 0); B.box('stone', 2.2, 0.5, 2.2, 0, 0.75, 0); B.box(0x8d8679, 1.2, 0.9, 1.2, 0, 1.45, 0); B.box(TILE, 1.7, 0.16, 1.7, 0, 1.98, 0); }
+    else if (type === 'crate') { B.box(0x8a6a4a, 0.9 * k, 0.8 * k, 0.9 * k, 0, 0.4 * k, 0); B.box(WOOD_D, 0.96 * k, 0.1, 0.96 * k, 0, 0.8 * k, 0); }
+    else if (type === 'stump') { B.cyl(0x6a4a34, 0.5 * k, 0.6 * k, 0.6, 9, 0, 0.3, 0); B.cyl(0xc9a878, 0.46 * k, 0.46 * k, 0.04, 9, 0, 0.61, 0); }
+    else if (type === 'ruinwall') { B.box('stone', 3.6 * k, 1.5, 0.6, 0, 0.6, 0); B.box('stone', 1.4, 0.8, 0.6, -1.1 * k, 1.7, 0); B.box(0x8d8679, 0.9, 0.4, 0.7, 1.6 * k, 0.2, 0.9, 0.5); }
+    B.pop(); if (type !== 'reeds' && type !== 'steps') solidDot(x, z, type === 'boat' ? 1.3 : type === 'altar' ? 2.1 : type === 'ruinwall' ? 1.6 * k : 0.6 * k);
+  });
+  // 나가는 길: 길 양쪽 돌탑 + 나무 길잡이 팻말 + 이름표. 아직 안 열린 길은 안개가 막고 있다
+  const exitsV = {};
+  (L.exits || []).forEach((e) => {
+    const y = walkY(e.x, e.z), ry = THREE.MathUtils.degToRad(e.r || 0); B.push(e.x, y, e.z, ry);
+    [-1.9, 1.9].forEach((x, j) => { [[0.62, 0.3], [0.5, 0.78], [0.4, 1.2], [0.3, 1.56], [0.2, 1.84]].forEach(([r, yy], i) => B.ball([0x9d9688, 0x8d8679, 0xaaa391][(i + j) % 3], r, x, yy, 0, 1, 0.72, 1)); });      // 돌탑 둘
+    B.cyl(WOOD, 0.09, 0.11, 2.6, 6, 2.9, 1.3, 0.3); B.box(WOOD, 1.5, 0.42, 0.1, 2.9, 2.2, 0.3, 0.5); B.box('lamp1', 0.3, 0.38, 0.3, 2.9, 2.85, 0.3); B.box(TILE_D, 0.4, 0.07, 0.4, 2.9, 3.08, 0.3); B.pop();
+    const mk = (t, bg, fg) => { const sp = textSprite(t, { h: 0.62, bg, fg }); sp.position.set(e.x, y + 3.6, e.z); scene.add(sp); return sp; };
+    const open = mk('➜ ' + e.label, 'rgba(242,169,59,.96)', '#2A1C05'), shut = mk('🔒 ' + e.label, 'rgba(20,28,52,.82)', '#D5D0E6');
+    const fog = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('rgba(226,220,246,.95)', 'rgba(200,196,232,.6)', 'rgba(200,196,232,0)'), transparent: true, depthWrite: false, fog: false })); fog.position.set(e.x, y + 1.9, e.z); fog.scale.set(7, 5, 1); scene.add(fog);
+    const glow = glowSprite(softTex('rgba(255,236,170,.9)', 'rgba(242,169,59,.45)', 'rgba(242,169,59,0)')); glow.position.set(e.x, y + 0.6, e.z); glow.scale.set(2.6, 1.6, 1); scene.add(glow);
+    exitsV[e.to] = { open, shut, fog, glow }; things['to:' + e.to] = { x: e.x, z: e.z, lim: 3.4, on: () => true }; addPick('to:' + e.to, e.x, y, e.z, 2, 4);
+  });
+  // 찾을 것: 반짝이는 두루마리 — 찾으면 사라진다
+  const findsV = {};
+  (L.finds || []).forEach((f, i) => {
+    const y = walkY(f.x, f.z), g = new THREE.Group(); g.position.set(f.x, y + 0.5, f.z);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.62, 10), toon(0xf5ebd3)); roll.rotation.z = Math.PI / 2; g.add(roll); const band = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 10), toon(0xb5564a)); band.rotation.z = Math.PI / 2; g.add(band);
+    const gl = glowSprite(softTex('rgba(255,250,210,1)', 'rgba(255,220,120,.5)', 'rgba(255,220,120,0)')); gl.scale.set(1.9, 1.9, 1); g.add(gl); scene.add(g);
+    findsV[f.id] = { g, y: y + 0.5, ph: i * 1.7 }; things['find:' + f.id] = { x: f.x, z: f.z, lim: 2.4, on: () => g.visible }; addPick('find:' + f.id, f.x, y, f.z, 0.9, 1.6);
+  });
+  // 석등 터: 쓰러져 가는 석등 — 불집이 밝아진다(setState 의 pillars 를 같이 쓴다)
+  (L.spots || []).forEach((sp, i) => {
+    const y = gy(sp.x, sp.z); B.push(sp.x, y, sp.z, 0.3 * i);
+    B.box('stone', 1, 0.3, 1, 0, 0.15, 0); B.cyl(0x9d9688, 0.22, 0.28, 1.5, 8, 0, 1.05, 0, 0, 0.06 * (i % 2 ? 1 : -1)); B.box(0x8d8679, 0.86, 0.16, 0.86, 0, 1.88, 0); B.box('pil' + (i % 4), 0.6, 0.6, 0.6, 0, 2.26, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.box(0x7c766b, 0.1, 0.6, 0.1, a * 0.31, 2.26, b * 0.31)); B.box(TILE, 1.1, 0.14, 1.1, 0, 2.64, 0, 0, 0, 0.12); B.box(0x8d8679, 0.5, 0.3, 0.4, 0.9, 0.15, 0.6, 0.7); B.pop();
+    const t = textSprite(sp.label || String(i + 1), { size: 40, h: 0.46, bg: 'rgba(20,28,52,.7)' }); t.position.set(sp.x, y + 3.5, sp.z); scene.add(t); solidDot(sp.x, sp.z, 0.7);
+    things['spot:' + sp.id] = { x: sp.x, z: sp.z, lim: 2.8, on: () => true }; addPick('spot:' + sp.id, sp.x, y, sp.z, 1, 3);
+  });
   B.build(scene);
 
   /* ---------- 잊음안개: 등불이 밝아질수록 걷힌다 ---------- */
@@ -419,7 +495,7 @@ export function createVillage(canvas, stage, opt) {
 
   /* ---------- 마을 사람 ---------- */
   Object.keys(stage.npcs || {}).forEach((k) => {
-    const n = stage.npcs[k]; let x, z, y, ry, sx, sz;
+    const n = stage.npcs[k]; let x, z, y, ry, sx, sz; if ((n.area || 'town') !== AREA) return;
     if (n.on && PL[n.on]) { const pl = PL[n.on]; [x, z] = fromPlace(pl, n.l[0], n.l[1]); y = n.up != null ? pl.y + n.up : gy(x, z); ry = pl.ry + THREE.MathUtils.degToRad(n.turn || 0); [sx, sz] = n.stand ? fromPlace(pl, n.stand[0], n.stand[1]) : fromPlace(pl, n.l[0], n.l[1] + 2); }
     else if (n.pos) { x = n.pos[0]; z = n.pos[1]; y = gy(x, z); ry = Math.atan2(-x, -z); const d = Math.hypot(x, z) || 1; sx = x - (x / d) * 2; sz = z - (z / d) * 2; }
     else return;
@@ -440,8 +516,8 @@ export function createVillage(canvas, stage, opt) {
 
   // 길잡이(나)
   let me = null;
-  const ST = L.start || [BR.x, BR.z0 - 1.2];
-  const P = { x: ST[0], z: ST[1], y: 0, yaw: Math.PI, way: [], goal: null, moving: false, stuck: 0 };
+  const ST = L.start || (CENTER ? [BR.x, BR.z0 - 1.2] : [0, 0]);
+  const P = { x: ST[0], z: ST[1], y: 0, yaw: L.face == null ? Math.PI : THREE.MathUtils.degToRad(L.face), way: [], goal: null, moving: false, stuck: 0 };
   P.y = walkY(P.x, P.z);
   function setPlayer(ch) {
     if (opt.tv) return;
@@ -451,12 +527,14 @@ export function createVillage(canvas, stage, opt) {
   setPlayer(opt.ch || 1);
 
   /* ---------- 상태 ---------- */
-  const st = { p: 0, tp: 0, marks: {}, gate: false, gateOpen: false, lit: false, pillars: [0, 0, 0, 0] };
+  const st = { p: 0, tp: 0, marks: {}, gate: false, gateOpen: false, lit: false, pillars: [0, 0, 0, 0], exits: {}, found: {} };
   function setGauge(p) { st.tp = Math.max(0, Math.min(1, p || 0)); }
   function setState(s) {
     Object.assign(st, s || {});
     Object.keys(npcs).forEach((k) => { npcs[k].mark.visible = !!(st.marks || {})[k]; });
     if (gateG) gateG.visible = !!st.gate;
+    Object.keys(exitsV).forEach((k) => { const e = exitsV[k], on = !!(st.exits || {})[k]; e.open.visible = e.glow.visible = on; e.shut.visible = e.fog.visible = !on; });
+    Object.keys(findsV).forEach((k) => { findsV[k].g.visible = !(st.found || {})[k]; });
     if (npcs.dasom) { const c = npcs.dasom.c; c.eyes.visible = !!st.lit; c.sleep.visible = !st.lit; sleepZ.visible = !st.lit; }
   }
   setState({});
@@ -488,7 +566,7 @@ export function createVillage(canvas, stage, opt) {
 
   /* ---------- 움직임 ---------- */
   const J = { x: 0, y: 0 }, keys = {};
-  let camYaw = Math.PI, camPitch = 0.4, camDist = 10;
+  let camYaw = P.yaw, camPitch = 0.4, camDist = 10;
   function collide(x, z) {
     for (let pass = 0; pass < 2; pass++) for (const s of solids) {
       if (s.gate && !st.gate) continue;
@@ -498,6 +576,7 @@ export function createVillage(canvas, stage, opt) {
       if (Math.abs(lx) < hw && Math.abs(lz) < hd) { if (hw - Math.abs(lx) < hd - Math.abs(lz)) lx = (lx < 0 ? -1 : 1) * hw; else lz = (lz < 0 ? -1 : 1) * hd; x = s.x + lx * s.c + lz * s.s; z = s.z - lx * s.s + lz * s.c; }
     }
     // 마을 둘레: 솔숲 안쪽까지, 냇물은 다리 위로만
+    if (!CENTER) return bound(x, z);
     const onBr = Math.abs(x - BR.x) < 1.5 && z > BR.z0 - 1.5;      // 다리 위는 둘레 밖이어도 걸을 수 있다
     const e = onBr ? 0 : (x / 30) ** 2 + ((z + 4.5) / 27) ** 2; if (e > 1) { const k = 1 / Math.sqrt(e); x *= k; z = (z + 4.5) * k - 4.5; }
     if (z > BR.z0 - 0.3) { if (Math.abs(x - BR.x) < 1.5 && P.z > BR.z0 - 1.2) x = Math.max(BR.x - 1, Math.min(BR.x + 1, x)); else z = BR.z0 - 0.3; }
@@ -507,7 +586,7 @@ export function createVillage(canvas, stage, opt) {
   const STEP = 0.55;
   /** (ox,oz) 에서 (nx,nz) 로 한 걸음: 물건에 밀리고, 축대 턱처럼 높이가 확 달라지면 옆으로 미끄러지거나 멈춘다 */
   function moveTo(ox, oz, nx, nz) {
-    const y0 = walkY(ox, oz), ok = (x, z) => Math.abs(walkY(x, z) - y0) <= STEP;
+    const y0 = walkY(ox, oz), ok = (x, z) => { const y = walkY(x, z); return Math.abs(y - y0) <= STEP && (CENTER || y > WATER_Y + 0.1); };      // 냇물에는 못 들어간다
     let [x, z] = collide(nx, nz); if (ok(x, z)) return [x, z];
     [x, z] = collide(nx, oz); if (ok(x, z) && Math.abs(x - ox) > 1e-4) return [x, z];
     [x, z] = collide(ox, nz); if (ok(x, z) && Math.abs(z - oz) > 1e-4) return [x, z];
@@ -517,6 +596,8 @@ export function createVillage(canvas, stage, opt) {
   /** 걸어갈 길: 바로 갈 수 있으면 곧장, 건물에 막히면 광장을 거쳐서 */
   function route(tx, tz) {
     if (!blocked(P.x, P.z, tx, tz)) return [[tx, tz]];
+    if (TR === 'pass') { const way = [], dir = tz < P.z ? -1 : 1; for (let z = P.z + dir * 4; dir * (tz - z) > 3; z += dir * 4) way.push([7 * Math.sin(z * 0.11), z]); way.push([tx, tz]); return way; }      // 고갯길: 굽은 길 한가운데를 따라간다
+    if (!CENTER) return [[tx, tz]];
     const ring = (x, z) => { const d = Math.hypot(x, z) || 1; return [(x / d) * 8.2, (z / d) * 8.2]; }, way = [];
     const [ax, az] = ring(P.x, P.z), [bx, bz] = ring(tx, tz);
     if (Math.hypot(P.x, P.z) > 8.6 && blocked(P.x, P.z, bx, bz)) way.push([ax, az]);
@@ -527,7 +608,8 @@ export function createVillage(canvas, stage, opt) {
     if (key === 'lantern') { const a = Math.atan2(P.x - 1.2, P.z + 0.3); return [1.2 + Math.sin(a) * 5.2, -0.3 + Math.cos(a) * 5.2]; }
     if (key === 'gate' && PL.gate) return fromPlace(PL.gate, 0, 3.8);
     if (npcs[key]) return [npcs[key].sx, npcs[key].sz];
-    return [0, 9];
+    if (things[key]) { const th = things[key], d = Math.hypot(P.x - th.x, P.z - th.z) || 1, gap = Math.min(d, 1.5); return [th.x + ((P.x - th.x) / d) * gap, th.z + ((P.z - th.z) / d) * gap]; }
+    return [P.x, P.z];
   };
   function goTo(key) { const [x, z] = standPoint(key); P.way = route(x, z); P.goal = key; P.stuck = 0; }
   let near = null, t = 0;
@@ -535,7 +617,8 @@ export function createVillage(canvas, stage, opt) {
     let best = null, bs = 1;
     const chk = (key, x, z, lim) => { const s = Math.hypot(P.x - x, P.z - z) / lim; if (s < bs) { bs = s; best = key; } };
     Object.keys(npcs).forEach((k) => { const n = npcs[k]; chk(k, (n.x + n.sx) / 2, (n.z + n.sz) / 2, 3.6); });
-    chk('lantern', 1.2, -0.3, 6.2);
+    if (CENTER) chk('lantern', 1.2, -0.3, 6.2);
+    Object.keys(things).forEach((k) => { const th = things[k]; if (th.on()) chk(k, th.x, th.z, th.lim); });
     if (st.gate && PL.gate) chk('gate', PL.gate.p.x, PL.gate.p.z, 6);
     return best;
   }
@@ -590,7 +673,7 @@ export function createVillage(canvas, stage, opt) {
     if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null;
     if (opt.tv || d.moved > 10 || performance.now() - d.t > 450) return;
     const r = canvas.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(v2, cam);
-    const hit = ray.intersectObjects(picks.filter((p) => p.userData.key !== 'gate' || st.gate), false)[0];
+    const hit = ray.intersectObjects(picks.filter((p) => (p.userData.key !== 'gate' || st.gate) && (!things[p.userData.key] || things[p.userData.key].on())), false)[0];
     if (hit) { goTo(hit.object.userData.key); return; }
     const g = ray.intersectObject(ground, false)[0]; if (g) { const [x, z] = collide(g.point.x, g.point.z); P.way = route(x, z); P.goal = null; P.stuck = 0; }
   };
@@ -619,9 +702,11 @@ export function createVillage(canvas, stage, opt) {
   function tick(dt) {
     t += dt; stepPlayer(dt); stepCam(dt); applyLook(dt);
     Object.keys(npcs).forEach((k) => { const n = npcs[k]; poseChar(n.c, 'idle', t, dt); n.c.root.position.y = n.y; if (n.mark.visible) n.mark.position.y = n.y + 3.7 + Math.sin(t * 3 + n.x) * 0.14; });
-    if (opt.tv || !me) { const a = t * 0.8; aron.position.set(1.2 + Math.sin(a) * 4, 5 + Math.sin(t * 2) * 0.3, Math.cos(a) * 4); }
+    if (opt.tv || !me) { const a = t * 0.8; aron.position.set(1.2 + Math.sin(a) * 4, 5 + Math.sin(t * 2) * 0.3, Math.cos(a) * 4); if (!CENTER) aron.position.y += gy(0, 0); }
     else { const tx = P.x + Math.sin(P.yaw + 2.2) * 0.75, tz = P.z + Math.cos(P.yaw + 2.2) * 0.75; aron.position.lerp(camTo.set(tx, P.y + 2.25 + Math.sin(t * 2.4) * 0.12, tz), Math.min(1, dt * 5)); }
     aFl.scale.y = 1 + Math.sin(t * 9) * 0.18;
+    Object.keys(findsV).forEach((k) => { const f = findsV[k]; if (f.g.visible) { f.g.position.y = f.y + Math.sin(t * 2.2 + f.ph) * 0.14; f.g.rotation.y = t * 1.2 + f.ph; } });
+    Object.keys(exitsV).forEach((k) => { const e = exitsV[k], near2 = cam.position.distanceTo(e.open.position) < 9; e.open.material.opacity = e.shut.material.opacity = near2 ? 0 : 1; });      // 이름표가 카메라 코앞이면 화면을 덮는다
     if (bell) bell.rotation.z = Math.sin(t * 1.3) * (0.03 + st.p * 0.16);
   }
   function frame(now) {
@@ -641,7 +726,11 @@ export function createVillage(canvas, stage, opt) {
     near: () => near,
     /** 살펴보기·시험용: 길잡이를 옮겨 놓기 / 그 자리로 곧장 걷게 하기 */
     put(x, z) { P.x = x; P.z = z; P.y = walkY(x, z); P.way = []; }, walkTo(x, z) { P.way = [[x, z]]; P.goal = null; P.stuck = 0; },
-    dispose() { V.stop(); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); renderer.dispose(); }
+    dispose() {
+      // 장소를 옮길 때마다 새로 짓는다 → 땅 그림(2048²)·덩어리 모양을 꼭 비운다(안 비우면 몇 번 옮긴 뒤 3D 가 안 뜬다)
+      const tex = new Set(); scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { if (m.map) tex.add(m.map); if (m.gradientMap && m.gradientMap !== toonGrad()) tex.add(m.gradientMap); m.dispose(); }); });
+      tex.forEach((t) => t.dispose()); renderer.renderLists.dispose();
+      V.stop(); window.removeEventListener('resize', resize); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur); renderer.dispose(); }
   };
   return V;
 }

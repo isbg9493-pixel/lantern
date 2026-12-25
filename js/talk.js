@@ -44,15 +44,19 @@ export function play(lines, stage, vars, opt) {
 export function cutscene(frames, vars) {
   if (!frames || !frames.length) return Promise.resolve();
   return new Promise((done) => {
-    const box = h('<div class="cut" role="dialog" aria-label="이야기"><div class="cut-art"></div><div class="cut-cap"><p></p><div class="row between"><button class="btn ghost light cut-skip">건너뛰기</button><span class="cut-dots"></span><button class="btn primary cut-next">다음</button></div></div></div>');
-    const art = box.querySelector('.cut-art'), cap = box.querySelector('p'), dots = box.querySelector('.cut-dots'), nx = box.querySelector('.cut-next');
+    const box = h('<div class="cut" role="dialog" aria-label="이야기"><div class="cut-art"></div><div class="cut-top"></div><div class="cut-cap"><p></p><div class="row between"><button class="btn cut-skip">건너뛰기</button><span class="cut-dots" aria-hidden="true"></span><button class="btn primary cut-next">다음</button></div></div></div>');
+    const art = box.querySelector('.cut-art'), top = box.querySelector('.cut-top'), cap = box.querySelector('p'), dots = box.querySelector('.cut-dots'), nx = box.querySelector('.cut-next');
     let i = 0;
     const end = () => { box.classList.remove('show'); setTimeout(() => box.remove(), 250); done(); };
     const show = () => {
       const f = frames[i];
-      art.innerHTML = f.bg ? paint(f.bg, f.o && f.o.p != null ? f.o.p : 1) : scene(f.art, f.o); cap.innerHTML = esc(fill(f.t, vars)).replace(/\n/g, '<br>');
-      dots.textContent = (i + 1) + ' / ' + frames.length; nx.textContent = i === frames.length - 1 ? (frames[i].last || '시작하기') : '다음';
-      art.classList.remove('in'); void art.offsetWidth; art.classList.add('in');
+      // 그림: 세 폭(imgs) | 그림 한 장(img — 그대로) | 마을 배경(bg — 등불 밝기 p) | art.js 의 SVG
+      art.innerHTML = f.imgs ? '<div class="cut-tri">' + f.imgs.map((u) => '<i><img src="' + u + '" alt=""></i>').join('') + '</div>' : f.img ? '<div class="cut-img"><img src="' + f.img + '" alt=""></div>' : f.bg ? paint(f.bg, f.o && f.o.p != null ? f.o.p : 1) : scene(f.art, f.o);
+      art.className = 'cut-art' + (f.fx ? ' fx-' + f.fx : ''); if (f.glow) art.insertAdjacentHTML('beforeend', '<i class="cut-glow" style="left:' + f.glow[0] + '%;top:' + f.glow[1] + '%"></i>');
+      top.innerHTML = f.title ? '<b>' + esc(f.title) + '</b>' + (f.sub ? '<span>' + esc(f.sub) + '</span>' : '') : ''; top.className = 'cut-top' + (f.title ? ' on' : '');
+      cap.innerHTML = esc(fill(f.t, vars)).split('\n').map((l, j) => '<span style="animation-delay:' + (0.25 + j * 0.45) + 's">' + l + '</span>').join('');
+      dots.innerHTML = frames.map((x, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join(''); nx.textContent = i === frames.length - 1 ? (frames[i].last || '시작하기') : '다음';
+      void art.offsetWidth; art.classList.add('in');
     };
     nx.addEventListener('click', () => { SFX.tap(); i++; if (i >= frames.length) end(); else show(); });
     box.querySelector('.cut-skip').addEventListener('click', end);

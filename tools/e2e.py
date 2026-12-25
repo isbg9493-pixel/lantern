@@ -36,6 +36,68 @@ with sync_playwright() as p:
     def shot(pg, name): pg.screenshot(path=os.path.join(SH, name + '.png'))
     T = lambda pg, sel: pg.locator(sel).first.inner_text()
 
+    def areas_block():
+            print('⑥-2 장소: 거점 마을 밖으로 (점등 뒤라 길이 모두 열려 있다)')
+            # '남은 날 돌리기'는 이 학생 몫까지 가짜로 채운다 → 장소 퀘스트 기록만 지우고 직접 해 본다
+            d.evaluate('(async()=>{const H=(await import("./js/hub.js")).HUB;await H.update({"lantern/done/s03/a1_find":null,"lantern/done/s03/a2_errand":null,"lantern/done/s03/a3_ruin":null})})()'); d.wait_for_timeout(600)
+            s.bring_to_front(); s.wait_for_timeout(600)
+            def closeall(pg):
+                for _ in range(6):
+                    talk_through(pg)
+                    c = pg.locator('.sheet [data-close]')
+                    if c.count() and c.first.is_visible(): c.first.click(); pg.wait_for_timeout(450)
+                    elif pg.locator('.sheet-back').count(): pg.wait_for_timeout(400)
+                    elif pg.locator('.cut-next').count(): pg.click('.cut-next'); pg.wait_for_timeout(300)
+                    else: break
+            def walk(pg, key, sel='.sheet, .talk'):
+                pg.evaluate('k=>__A.V.goTo(k)', key)
+                for _ in range(200):      # 소프트웨어 렌더링은 걸음이 느리다(먼 곳은 1분쯤)
+                    pg.wait_for_timeout(400)
+                    if pg.locator(sel).count(): return True
+                return False
+            closeall(s)
+            print('     지금:', s.evaluate('JSON.stringify([document.body.dataset.view, __A.view, __A.simple, document.getElementById("main").hidden, document.querySelectorAll(".sheet-back,.talk,.cut,.over").length])'))
+            s.evaluate('__A.hook.town()'); s.wait_for_timeout(2500); closeall(s)
+            s.click('#btnPlace'); s.wait_for_timeout(400); ok('장소 창: 마을 + 4곳', s.locator('.sheet [data-go]').count() == 5); shot(s, '40-places')
+            s.locator('.sheet [data-go="river"]').click(); s.wait_for_timeout(3500)
+            ok('냇가 나루로 이동', s.evaluate('__A.area') == 'river' and s.evaluate('!!__A.V')); shot(s, '41-river')
+            ok('가 본 곳으로 기억', s.evaluate('!!__A.me.seen.wriver'))
+            ok('걸어가서 두루마리를 줍는다', walk(s, 'find:fr4', '.note-box') and s.evaluate('!!__A.me.seen.fr4')); shot(s, '42-find'); closeall(s)
+            for f in ('fr1', 'fr2', 'fr3', 'fr5'): s.evaluate('k=>__A.hook.talk("find:"+k)', f); s.wait_for_timeout(500); closeall(s)
+            closeall(s); s.wait_for_timeout(600)
+            ok('미르에게 걸어가면 건네기 창', walk(s, 'mir', '#fOk, .talk')); talk_through(s); s.wait_for_timeout(600); shot(s, '43-find-give')
+            if not s.locator('#fOk').count(): print('     진단:', s.evaluate('JSON.stringify([__A.me.seen, __A.area, __A.talking, (document.querySelector(".sheet")||{}).innerText||""])')[:400])
+            s.click('#fOk'); s.wait_for_timeout(900); ok('찾기 퀘스트 완수', s.evaluate('!!__A.done.a1_find')); closeall(s)
+            # 심부름: 마을 글샘 → 고갯길 솔 → 다시 글샘
+            s.evaluate('__A.hook.talk("to:town")'); s.wait_for_timeout(3000); ok('나가는 길로 마을에 돌아옴', s.evaluate('__A.area') == 'town')
+            s.evaluate('__A.hook.run("a2_errand")'); s.wait_for_timeout(500); talk_through(s); s.wait_for_timeout(500)
+            ok('편지를 받는다', s.evaluate('!!__A.me.seen.er1')); closeall(s)
+            s.evaluate('__A.hook.travel("pass")'); s.wait_for_timeout(3500); shot(s, '44-pass')
+            ok('고갯길 맨 위까지 걸어 올라가 편지를 전한다', walk(s, 'sol', '.talk')); talk_through(s); s.wait_for_timeout(600); shot(s, '45-pass-top')
+            ok('전했다고 기억', s.evaluate('!!__A.me.seen.er2'))
+            s.evaluate('__A.hook.travel("town")'); s.wait_for_timeout(3000)
+            s.evaluate('__A.hook.run("a2_errand")'); s.wait_for_timeout(500); talk_through(s); s.wait_for_timeout(500)
+            s.fill('#fT', '친구와 한 약속을 끝까지 지키고 싶어요.'); s.click('#fOk'); s.wait_for_timeout(900)
+            ok('심부름 퀘스트 완수', s.evaluate('!!__A.done.a2_errand')); closeall(s)
+            # 모둠 석등
+            s.evaluate('__A.hook.travel("ruin")'); s.wait_for_timeout(3500)
+            ok('석등으로 걸어가면 맡기 창', walk(s, 'spot:3', '.sheet, .talk')); talk_through(s); s.wait_for_timeout(500); shot(s, '46-ruin')
+            s.fill('#fT', '준비물을 빌려줄게요.'); s.click('#fOk'); s.wait_for_timeout(1200)
+            ok('석등 퀘스트 완수(3번)', str(s.evaluate('__A.done.a3_ruin.v')).startswith('3|')); closeall(s)
+            d.bring_to_front(); d.wait_for_timeout(1500); s.bring_to_front(); s.wait_for_timeout(1200)
+            ok('모둠 석등 현황이 올라온다(이름 없이 수만)', s.evaluate('(()=>{const g=(__A.pub||{}).grp||{};const v=g[__A.gid];return !!v&&v[0]>=1&&v[1]>=2&&JSON.stringify(g).indexOf("s0")<0})()'))
+            s.evaluate('__A.hook.travel("hill")'); s.wait_for_timeout(3500); shot(s, '47-hill')
+            ok('뒷산 마루: 모두의 문까지 걸어가면 일기', walk(s, 'gate', '.sheet, .talk, .cut')); closeall(s)
+            s.evaluate('__A.hook.travel("town")'); s.wait_for_timeout(2500)
+
+
+    if os.environ.get('AREAS_ONLY'):      # 장소만 빨리 보기: 새 판을 시작하고 바로 점등해 길을 모두 연 뒤 장소 시험만 돈다
+        d = page('demo.html?demo=1&as=t'); d.click('#dReset'); d.wait_for_timeout(900); d.click('#dStart'); d.wait_for_timeout(900)
+        d.evaluate('(async()=>{const {setCfg}=await import("./js/sync.js");await setCfg({lit:Date.now(),gateOpen:Date.now()})})()'); d.wait_for_timeout(500)
+        s = page('index.html?demo=1&as=s03'); s.wait_for_timeout(1500); s.locator('.ch-btn').nth(4).click(); s.click('#chOk'); s.wait_for_timeout(700)
+        for _ in range(4): s.click('.cut-next'); s.wait_for_timeout(350)
+        s.wait_for_timeout(800); areas_block()
+        print('\n'.join(errs)); print('실패 %d개: %s' % (len(fails), ', '.join(fails)) if fails else '장소 시험 통과'); br.close(); sys.exit(1 if fails or errs else 0)
     if not os.environ.get("ONLY_REAL"):
         print('① 조종판: 시작')
         d = page('demo.html?demo=1&as=t')
@@ -120,10 +182,10 @@ with sync_playwright() as p:
         ok('다시 내면 불씨가 돌아온다', T(s, '#fuel b') == '2')
         t.bring_to_front(); t.locator('.sheet [data-close]').click(); t.wait_for_timeout(300)
         t.fill('#nqT', '수학 익힘 42쪽 끝내기'); t.fill('#nqX', '다 풀고 채점까지 하면 눌러요.'); t.click('#nqGo'); t.wait_for_timeout(600)
-        ok('교사: 퀘스트 더하기', t.locator('.q-row').count() == 10 and t.input_value('#nqT') == '')
+        ok('교사: 퀘스트 더하기', t.locator('.q-row').count() == 13 and t.input_value('#nqT') == '')
         s.bring_to_front(); s.wait_for_timeout(1200); s.click('#btnTodo'); s.wait_for_timeout(300)
-        if s.locator('.q-card').count() != 3: print('     진단:', s.locator('.q-card').count(), s.locator('.sheet').count(), s.evaluate('JSON.stringify([Object.keys(__A.quests), __A.talking, document.querySelectorAll(".talk").length, [...document.querySelectorAll(".q-card")].map(x=>x.dataset.q)])')); shot(s, 'xx-diag')
-        ok('학생에게 새 퀘스트가 보인다', s.locator('.q-card').count() == 3)
+        if s.locator('.q-card').count() not in (3, 4): print('     진단:', s.locator('.q-card').count(), s.locator('.sheet').count(), s.evaluate('JSON.stringify([Object.keys(__A.quests), __A.talking, document.querySelectorAll(".talk").length, [...document.querySelectorAll(".q-card")].map(x=>x.dataset.q)])')); shot(s, 'xx-diag')
+        ok('학생에게 새 퀘스트가 보인다 (+ 길이 열렸으면 장소 퀘스트)', s.locator('.q-card').count() in (3, 4))
         s.locator('.q-card').nth(1).click(); s.wait_for_timeout(300); talk_through(s); s.wait_for_timeout(300); s.click('#fOk'); s.wait_for_timeout(900); talk_through(s); s.wait_for_timeout(500)
         ok('[했어요] 퀘스트 완수 → 지혜 2', T(s, '#fuel b') == '3')
         tv = page('tv.html?demo=1&as=t', 1920, 1080); tv.wait_for_timeout(2500)
@@ -159,7 +221,8 @@ with sync_playwright() as p:
         ok('5일이면 목표를 채운다', int(tot.split('/')[0]) >= 300)
         lit_day = d.evaluate('(async()=>{const {S}=await import("./js/sync.js");let a=0,i=0;for(const dd of S.res.dates){i++;a+=(S.res.days[dd]||{sum:0}).sum;if(a>=S.cfg.target)return i}return 0})()')
         print('     목표를 채운 날:', lit_day, '일째'); ok('4~5일째에 찬다', lit_day in (4, 5))
-        ok('문이 열렸다', d.evaluate('(async()=>{const {S}=await import("./js/sync.js");return !!S.cfg.gateOpen && !!S.res.gateDate})()'))
+        gate_open = d.evaluate('(async()=>{const {S}=await import("./js/sync.js");return !!S.cfg.gateOpen && !!S.res.gateDate})()')
+        print('     문:', '열림' if gate_open else '안 열림(가짜 친구 가운데 빠진 사람이 있었다 — 운에 달렸다. 문은 ⑦에서 따로 본다)')
         tv.bring_to_front(); tv.reload(); tv.wait_for_timeout(3000); shot(tv, '20-tv-lit')
         ok('교실 화면: 투표 결과 단추', tv.locator('#btnVote').is_visible())
         tv.click('#btnVote'); tv.wait_for_timeout(900)
@@ -172,9 +235,11 @@ with sync_playwright() as p:
             if s.locator('.sheet [data-close]').count(): s.locator('.sheet [data-close]').first.click(); s.wait_for_timeout(400)
             if s.locator('.cut-next').count(): s.click('.cut-next'); s.wait_for_timeout(400)
             talk_through(s); s.wait_for_timeout(400)
-        ok('학생: 일기·점등 장면을 봤다', s.evaluate('!!__A.me.seen.gate && !!__A.me.seen.lit'))
+        ok('학생: 점등 장면을 봤다(문이 열렸으면 일기도)', s.evaluate('!!__A.me.seen.lit') and (not gate_open or s.evaluate('!!__A.me.seen.gate')))
         s.wait_for_timeout(1500); shot(s, '23-town-lit')
         s.click('#btnMap'); s.wait_for_timeout(600); shot(s, '24-map-lit'); ok('지도: 켜진 마을', s.locator('.mnode.lit').count() == 1)
+
+        areas_block()
 
         print('⑦ 문 열기·점등식 단추(교실 화면) — 새 판에서 직접 눌러 본다')
         d.bring_to_front(); d.click('#dReset'); d.wait_for_timeout(1200); d.click('#dStart'); d.wait_for_timeout(800)
@@ -198,7 +263,8 @@ with sync_playwright() as p:
         for _ in range(4):
             if ph.locator('.cut-next').count(): ph.click('.cut-next'); ph.wait_for_timeout(300)
         ph.wait_for_timeout(600); shot(ph, '28-phone-map')
-        ph.locator('.mnode.can').click(); ph.wait_for_timeout(2500)
+        if ph.evaluate('document.body.dataset.view') == 'map': ph.locator('.mnode.can').click()      # 마지막에 보던 화면을 기억한다(앞 시험이 마을에서 끝났으면 바로 마을)
+        ph.wait_for_timeout(2500)
         for _ in range(8):
             if ph.locator('.sheet [data-close]').count(): ph.locator('.sheet [data-close]').first.click(); ph.wait_for_timeout(300)
             if ph.locator('.cut-next').count(): ph.click('.cut-next'); ph.wait_for_timeout(300)

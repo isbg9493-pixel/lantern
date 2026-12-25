@@ -81,11 +81,11 @@ function todayCard() {
     '<div class="tbl-wrap"><table><thead><tr><th>학생</th><th>🔥 책임</th><th>📘 지혜</th><th>💛 마음</th><th>합</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="small muted" style="margin-top:8px">책임 칸의 (채운 칸/채울 칸)은 체크보드 모둠 점수와 같은 계산이에요. 한 사람은 하루 ' + capSum(S.cfg) + '개까지 냅니다.</p></div>';
 }
 function questCard() {
-  const st = S.stage, inf = today(), n = activeStudents().length, ids = Object.keys(S.quests).sort((a, b) => (S.quests[a].day - S.quests[b].day) || ((S.quests[a].order || 0) - (S.quests[b].order || 0)));
+  const st = S.stage, inf = today(), n = activeStudents().length, ar = (q) => ((st.quests || {})[q] || {}).area || '', ids = Object.keys(S.quests).sort((a, b) => ((ar(a) ? 1 : 0) - (ar(b) ? 1 : 0)) || (S.quests[a].day - S.quests[b].day) || ((S.quests[a].order || 0) - (S.quests[b].order || 0)));
   const cnt = (q) => activeStudents().filter((s) => { const d = (S.done[s] || {})[q]; return d && !d.back; }).length;
   const rows = ids.map((q) => { const x = S.quests[q], def = (st.quests || {})[q], npc = (st.npcs[x.npc] || {}).name || '', k = FUEL[x.kind] || ['🗳️', '함께'];
     const c = x.kind === 'none' ? (q === 'd5_vote' ? Object.keys(S.vote).length : Object.keys(S.fb).length) : cnt(q);
-    return '<div class="q-row' + (x.on ? '' : ' off') + '"><span class="chip">' + x.day + '일째</span><div class="grow"><b>' + esc(x.title) + '</b><br><small class="muted">' + esc(npc) + ' · ' + k[0] + ' ' + k[1] + (def ? '' : ' · 선생님이 더함') + '</small></div><b>' + c + ' / ' + n + '</b>' +
+    return '<div class="q-row' + (x.on ? '' : ' off') + '"><span class="chip">' + (def && def.area ? '📍 ' + esc(((st.areas || {})[def.area] || {}).name || '장소') : x.day + '일째') + '</span><div class="grow"><b>' + esc(x.title) + '</b><br><small class="muted">' + esc(npc) + ' · ' + k[0] + ' ' + k[1] + (def ? '' : ' · 선생님이 더함') + '</small></div><b>' + c + ' / ' + n + '</b>' +
       (x.kind === 'none' ? '' : '<button class="btn ghost sm" data-ans="' + q + '">글 보기</button>') + '<button class="btn ghost sm" data-tog="' + q + '">' + (x.on ? '끄기' : '켜기') + '</button>' + (def ? '' : '<button class="btn ghost sm" data-del="' + q + '">지우기</button>') + '</div>'; }).join('');
   const npcOpt = Object.keys(st.npcs).filter((k) => k !== 'dasom').map((k) => '<option value="' + k + '">' + esc(st.npcs[k].name) + '</option>').join('');
   return '<div class="card"><h2>📜 퀘스트 <small>완수한 학생 수 · 승인 절차는 없고, 장난 글만 돌려보내면 돼요</small></h2>' + rows + '</div>' +

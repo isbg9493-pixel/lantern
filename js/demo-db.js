@@ -100,6 +100,7 @@ export async function ensureHw(DB, date) {
  */
 export async function simulate(DB, { date, idx, quests, me, rnd, absent }) {
   rnd = rnd || Math.random;
+  const pub = DB.peek('lantern/pub') || {}, gp = (Number(pub.total) || 0) / Math.max(1, Number(pub.target) || 1);
   const roster = DB.peek('roster') || {}, hw = await ensureHw(DB, date), now = DB.now(), o = {};
   Object.keys(roster).sort().forEach((sid, i) => {
     if (sid === me || (absent || []).indexOf(sid) >= 0) return;
@@ -108,6 +109,7 @@ export async function simulate(DB, { date, idx, quests, me, rnd, absent }) {
     if (rnd() < p.duty) o['checks/' + hw + '/' + sid] = { d: true, at: now, by: 's' };
     Object.keys(quests || {}).forEach((qid) => {
       const q = quests[qid]; if (!q || q.on !== true || !(q.kind === 'wis' || q.kind === 'heart') || Number(q.day) > idx) return;
+      if (q.need && gp < q.need) return;                      // 아직 안 열린 장소의 퀘스트
       if (DB.peek('lantern/done/' + sid + '/' + qid)) return;
       const late = Number(q.day) < idx;                       // 밀린 퀘스트는 덜 한다
       if (rnd() < p.quest * (late ? 0.5 : 1)) o['lantern/done/' + sid + '/' + qid] = { at: now, v: demoAnswer(qid, sid, rnd) };

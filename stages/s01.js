@@ -12,23 +12,40 @@ export default {
   id: 's01', name: '시작 마을', virtue: '책임', month: 3,
   pillars: ['남에게 피해 주지 않기', '용기 있게 인정하기', '손 들고 말하기', '아침 시간 조용히'],
 
-  // 마을 사람들 — pos: 마을 좌표(x, z), ch: 꼬마 캐릭터 번호(생김새), tone: 얼굴 그림 색
+  // 마을 사람들 — on: 서 있는 건물, l: 그 건물 기준 자리(오른쪽 x, 문 앞쪽 z), up: 축대 위에 있으면 그 높이, stand: 말 걸 때 길잡이가 설 자리
+  //   ch: 꼬마 캐릭터 번호(생김새), tone: 얼굴 그림 색. (on 없이 pos: [x, z] 로 마을 자리를 바로 적어도 된다)
   npcs: {
     aron:  { name: '아롱', job: '불씨 정령', tone: '#F2A93B' },
-    dasom: { name: '다솜 할머니', job: '촌장', pos: [-2.2, -11.2], ch: 8, tone: '#B9A2D8', place: 'chief' },
-    hanul: { name: '한울', job: '종지기', pos: [11.5, -3.5], ch: 5, tone: '#5B8DD9', place: 'bell' },
-    geul:  { name: '글샘', job: '글방지기', pos: [-11.5, -3.5], ch: 12, tone: '#5BB8A6', place: 'school' },
-    doto:  { name: '도토', job: '셈 가게 주인', pos: [8.5, 8], ch: 3, tone: '#C98A4B', place: 'shop' },
-    garam: { name: '가람', job: '지도 그리는 할아버지', pos: [-8.5, 8], ch: 10, tone: '#8FA3B8', place: 'map' }
+    dasom: { name: '다솜 할머니', job: '촌장', on: 'chief', l: [-2.3, 2.85], up: 0.72, stand: [-3, 6.4], ch: 8, tone: '#B9A2D8', place: 'chief' },
+    hanul: { name: '한울', job: '종지기', on: 'bell', l: [2.4, 4.4], ch: 5, tone: '#5B8DD9', place: 'bell' },
+    geul:  { name: '글샘', job: '글방지기', on: 'school', l: [3.2, 6.4], ch: 12, tone: '#5BB8A6', place: 'school' },
+    doto:  { name: '도토', job: '셈 가게 주인', on: 'shop', l: [2.2, 6], ch: 3, tone: '#C98A4B', place: 'shop' },
+    garam: { name: '가람', job: '지도 그리는 할아버지', on: 'map', l: [2.4, 6], ch: 10, tone: '#8FA3B8', place: 'map' }
   },
-  // 건물 — type 은 village.js 가 아는 모양 이름
+  // 건물 — type 은 village.js 가 아는 모양 이름(house·school·shop·workshop·tower·gate·hut), x·z 마을 자리, r 문이 보는 쪽(도), lift 돌 축대 높이
+  //   3월 배경 그림(assets/bg/m03.webp)처럼: 광장 왼쪽 뒤 높은 축대에 큰 한옥, 오른쪽 뒤에 글방, 그 사이로 뒷산 가는 길, 앞쪽은 냇물과 나무다리
   places: {
-    chief:  { type: 'house', x: 0, z: -16, r: 0, label: '촌장 집' },
-    bell:   { type: 'tower', x: 15, z: -5, r: -70, label: '종탑' },
-    school: { type: 'school', x: -15, z: -5, r: 70, label: '글방' },
-    shop:   { type: 'shop', x: 12, z: 11, r: -135, label: '셈 가게' },
-    map:    { type: 'workshop', x: -12, z: 11, r: 135, label: '지도 공방' },
-    gate:   { type: 'gate', x: 9, z: -18, r: -20, label: '모두의 문' }
+    chief:  { type: 'house', x: -15, z: -11, r: 48, lift: 1.8, label: '촌장 집' },
+    school: { type: 'school', x: 14, z: -13, r: -40, lift: 1.3, label: '글방' },
+    bell:   { type: 'tower', x: 22.5, z: 0.5, r: -92, lift: 0.4, label: '종탑' },
+    shop:   { type: 'shop', x: -14, z: 7, r: 118, lift: 0.5, label: '셈 가게' },
+    map:    { type: 'workshop', x: 13.5, z: 14, r: -136, lift: 0.4, label: '지도 공방' },
+    gate:   { type: 'gate', x: 1, z: -28, r: 0, label: '모두의 문' },
+    h1:     { type: 'hut', x: -7.5, z: -25, r: 14, lift: 0.6 },
+    h2:     { type: 'hut', x: 9.5, z: -26, r: -18, lift: 0.8 },
+    h3:     { type: 'hut', x: -26.5, z: -1, r: 84, lift: 0.5 },
+    h4:     { type: 'hut', x: 26.5, z: -9, r: -80, lift: 0.6 }
+  },
+  // 마을 꾸밈 — 언덕(hills), 기와 돌담(walls: x1,z1,x2,z2), 장독(jars), 벚나무(blossoms), 길가 초롱(lamps: x,z,도), 바위(rocks), 들머리 팻말(sign), 처음 서는 자리(start)
+  layout: {
+    start: [2, 19], bridge: { x: 2, z0: 20.4, z1: 33.6 },
+    hills: [{ x: 22.5, z: 0.5, r: 9, h: 1.8 }, { x: -24, z: 14, r: 9, h: 1.4 }],
+    walls: [[-9.5, -17.6, -4.2, -19.6], [5, -20.2, 9.6, -18.6], [-10.5, 16.2, -4.6, 18]],
+    jars: [[-8.6, -8.4, 1], [-7.8, -9.3, 0.75], [9.2, -7.9, 0.9], [-9.6, 11.4, 0.8]],
+    blossoms: [[-8.2, -14.2], [7.4, -16.4], [-22, -3.6], [18.2, -6.4], [-19.5, 14.5], [21.5, 9.5], [-4.6, -22.4], [22.5, -18], [-25, 8.5]],
+    lamps: [[-2.4, 14.6, 90], [5.6, 12.6, -90], [-10.2, 2.6, 0], [10.4, -2.4, 180], [-3.6, -12, 90], [4.4, -14, -90]],
+    rocks: [[6.4, 18.8, 0.8], [-13, 19.4, 0.6], [24.5, 14.5, 0.9]],
+    sign: { x: -2.6, z: 17.6, r: 18, text: '시작 마을' }
   },
 
   // 오프닝 컷신 (처음 한 번)

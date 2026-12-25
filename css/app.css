@@ -99,19 +99,49 @@ h1, h2, h3, p { margin: 0; }
 #main { position: fixed; inset: 0; }
 #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #mapwrap { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--night2); padding-top: 72px; }
-#mapv { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-/* 전체 지도 그림(세로) 위에 마을 자리를 얹는다 — 그림 너비에 맞춰 자리(%)가 따라간다 */
-.wm { position: relative; width: min(100%, 760px); margin: 0 auto; --p: .2; }
-.wm img { display: block; width: 100%; height: auto; aspect-ratio: 864 / 1152; background: var(--night); border-radius: 18px; }
-.mnode { position: absolute; transform: translate(-50%, -50%); }
-.mnode .mn-lamp { font-style: normal; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font-size: 30px; background: radial-gradient(closest-side, #FFF3C4, #F2A93B); box-shadow: 0 0 0 4px #fff, 0 0 calc(14px + var(--p) * 40px) calc(4px + var(--p) * 16px) rgba(255, 216, 107, .95); }
-.mnode.lit .mn-lamp { box-shadow: 0 0 0 4px #fff, 0 0 46px 18px rgba(255, 216, 107, .95); }
-.mnode.can { display: grid; justify-items: center; gap: 6px; min-width: 96px; min-height: 96px; align-content: center; cursor: pointer; }
-.mnode.can b { background: var(--paper); color: var(--ink); font-size: 17px; padding: 4px 14px; border-radius: 99px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); white-space: nowrap; }
-.mn-ring { position: absolute; left: 50%; top: 27px; width: 54px; height: 54px; margin: 0 0 0 -27px; border-radius: 50%; border: 4px solid #FFE9A8; animation: pulse 1.8s infinite; pointer-events: none; }
-@keyframes pulse { from { transform: scale(.9); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
-#mapCap { padding: 10px 190px calc(14px + env(safe-area-inset-bottom)) 16px; }
-@media (max-width: 760px) { #mapCap { padding: 10px 16px calc(84px + env(safe-area-inset-bottom)); } }
+#mapv { flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* 세계 지도(가로 16:10) — 높이에 맞추고, 좁은 화면은 옆으로 민다. 안의 크기는 em(= 지도 너비 ÷ 100) */
+#mapv { overflow-x: auto; overflow-y: hidden; display: flex; container-type: size; }
+.wm { position: relative; flex: none; height: 100%; aspect-ratio: 16 / 10; max-height: 100%; margin: 0 auto; --p: .2; font-size: 10px; overflow: hidden; border-radius: 18px 18px 0 0; background: var(--night); user-select: none; -webkit-user-select: none; }
+.wm-sea { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wm-road { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wm-road .rd { fill: none; stroke: rgba(255, 233, 168, .5); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 18; }
+.wm-road .rd.on { stroke: #FFD86B; stroke-width: 9; stroke-dasharray: none; filter: drop-shadow(0 0 8px rgba(255, 200, 80, .95)); }
+.wm-fog { position: absolute; inset: -10%; pointer-events: none; background: radial-gradient(38% 26% at 30% 30%, rgba(206, 198, 236, .30), transparent 70%), radial-gradient(34% 22% at 74% 46%, rgba(206, 198, 236, .26), transparent 70%), radial-gradient(40% 24% at 46% 12%, rgba(206, 198, 236, .28), transparent 70%); animation: wmfog 26s ease-in-out infinite alternate; }
+.wm-fog.b { animation-duration: 38s; animation-direction: alternate-reverse; opacity: .7; transform: scaleX(-1); }
+@keyframes wmfog { from { translate: -3% 0; } to { translate: 4% 2%; } }
+.mnode.isl { position: absolute; width: 15.6em; aspect-ratio: 440 / 338; transform: translate(-50%, -50%); padding: 0; background: none; border: 0; color: inherit; font-size: inherit; }
+.mnode.isl.big { width: 18.5em; }
+.isl-art { position: absolute; inset: 0; display: block; }
+.isl-art img { width: 100%; height: 100%; display: block; }
+.isl-art img { filter: drop-shadow(0 .5em .9em rgba(8, 10, 30, .55)); }
+.isl.fog .isl-art { filter: saturate(.55) brightness(.68); }
+.isl.can .isl-art { filter: saturate(calc(.55 + var(--p) * .45)) brightness(calc(.72 + var(--p) * .3)); }
+.isl.lit .isl-art { filter: none; }
+.isl.lit::before, .isl.can::before { content: ''; position: absolute; inset: -9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 110, calc(.2 + var(--p) * .45)), transparent 72%); }
+.isl.lit::before { background: radial-gradient(closest-side, rgba(255, 214, 110, .7), transparent 72%); }
+.isl-mist { position: absolute; inset: 6% 2%; border-radius: 50%; background: radial-gradient(60% 46% at 36% 62%, rgba(222, 216, 244, .5), transparent 70%), radial-gradient(52% 42% at 70% 44%, rgba(222, 216, 244, .4), transparent 70%); animation: wmfog 14s ease-in-out infinite alternate; }
+.mnode .mn-lamp { position: absolute; left: 50%; top: 50%; translate: -50% -62%; font-style: normal; font-size: max(2.5em, 22px); line-height: 1; display: grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 50%; background: radial-gradient(closest-side, #FFF3C4, #F2A93B); box-shadow: 0 0 0 .12em #fff, 0 0 calc(.5em + var(--p) * 1.4em) calc(.12em + var(--p) * .55em) rgba(255, 216, 107, .95); }
+.mnode.lit .mn-lamp { box-shadow: 0 0 0 .12em #fff, 0 0 1.5em .6em rgba(255, 216, 107, .95); }
+.mnode.lit:not(.can) .mn-lamp { font-size: max(1.9em, 18px); translate: -50% -50%; }
+.mn-ring { position: absolute; left: 50%; top: 50%; width: 4.4em; height: 4.4em; min-width: 38px; min-height: 38px; translate: -50% -62%; box-sizing: border-box; border-radius: 50%; border: .35em solid #FFE9A8; animation: pulse 1.8s infinite; pointer-events: none; }
+@keyframes pulse { from { transform: scale(.9); opacity: 1; } to { transform: scale(2.3); opacity: 0; } }
+.isl-tag { position: absolute; left: 50%; top: 86%; translate: -50% 0; display: grid; justify-items: center; gap: .2em; white-space: nowrap; line-height: 1.25; }
+.isl-tag b { font-size: max(1.5em, 13px); padding: .2em .8em; border-radius: 99px; background: rgba(20, 28, 52, .82); color: #fff; font-weight: 700; }
+.isl-tag small { font-size: max(1.15em, 12px); color: #E9E4F7; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.isl.fog .isl-tag b { background: rgba(20, 28, 52, .6); color: #D5D0E6; }
+.isl.lit .isl-tag b { background: var(--lamp); color: #2A1C05; }
+.isl.can .isl-tag { top: 74%; padding: .7em 1.2em .8em; border-radius: 1.4em; background: var(--paper); box-shadow: 0 .4em 1.4em rgba(0, 0, 0, .45); gap: .1em; }
+.isl.can .isl-tag b { background: none; color: var(--ink); padding: 0; font-size: max(1.8em, 16px); font-weight: 800; }
+.isl.can .isl-tag small, .isl.can .isl-sub { color: var(--ink2); text-shadow: none; font-style: normal; font-size: max(1.2em, 12px); }
+.isl.can .isl-tag strong { margin-top: .3em; font-size: max(1.5em, 15px); padding: .35em 1.1em; border-radius: 99px; background: var(--lamp); color: #2A1C05; font-weight: 800; }
+.mnode.can { cursor: pointer; z-index: 3; }
+.mnode.can:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 20px; }
+.wm-title { position: absolute; right: 3.2em; top: 3em; display: grid; justify-items: end; color: #FFF3D8; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); pointer-events: none; }
+.wm-title b { font-size: 4.2em; font-weight: 800; letter-spacing: .04em; line-height: 1.1; } .wm-title span { font-size: 1.9em; color: #FFD86B; } .wm-title small { margin-top: .5em; font-size: max(1.4em, 12px); padding: .3em .9em; border-radius: 99px; background: rgba(20, 28, 52, .6); }
+#mapCap { display: none; }
+@supports (width: 1cqw) { @media (min-width: 700px) { .wm { height: auto; width: min(100cqw, 160cqh); align-self: center; border-radius: 18px; } } }      /* 넓은 화면: 지도가 한눈에 다 들어오게 */
+@media (prefers-reduced-motion: reduce) { .wm-fog, .isl-mist, .mn-ring { animation: none; } }
 body[data-view="map"] #btnDiary { display: none; }
 #listv { position: absolute; inset: 0; overflow: auto; background: var(--paper); padding-bottom: 120px; }
 .l-art { height: min(42vh, 320px); }
@@ -196,3 +226,14 @@ i.k-duty { background: var(--k-duty); } i.k-wis { background: var(--k-wis); } i.
   .avg-cell b { font-size: 22px; } .toast { bottom: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---------- 키보드 조작 안내 (마우스 쓰는 컴퓨터, 또는 키보드를 한 번이라도 누른 패드) ---------- */
+#keyHint { display: none; position: absolute; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 20; gap: 12px; padding: 8px 14px; border-radius: 14px; background: rgba(20, 28, 52, .78); color: #fff; font-size: 13px; pointer-events: none; }
+#keyHint span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+#keyHint kbd { font: 700 12px/1 ui-monospace, Menlo, monospace; min-width: 20px; padding: 4px 5px; border-radius: 6px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
+body.kbd[data-view="town"] #keyHint { display: flex; }
+@media (max-width: 760px) { body.kbd[data-view="town"] #keyHint { display: none; } }      /* 좁은 화면은 아래 단추와 겹쳐서 숨긴다 */
+@media (hover: hover) and (pointer: fine) { body[data-view="town"] #joy { display: none; } }      /* 컴퓨터는 키보드·마우스로, 패드는 조이스틱 그대로 */
+@media (hover: none), (pointer: coarse) { body.kbd[data-view="town"] #keyHint { left: 150px; } }
+body.kbd #talkBtn::after { content: 'Space'; margin-left: 10px; font: 700 12px/1 ui-monospace, Menlo, monospace; padding: 4px 6px; border-radius: 6px; background: var(--ink); color: #fff; vertical-align: 2px; }
+.sheet:focus, .talk:focus, .cut:focus { outline: none; }

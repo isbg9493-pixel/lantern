@@ -37,3 +37,8 @@ body.tv { background: var(--night2); color: #fff; }
 .over-big { font-size: clamp(60px, 10vw, 160px); font-weight: 900; color: var(--lamp-l); line-height: 1; }
 .vres { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; } .vres div { background: rgba(255, 255, 255, .1); border-radius: 24px; padding: 24px; display: grid; gap: 6px; font-size: clamp(20px, 2.4vw, 36px); } .vres div.win { background: var(--lamp); color: #2A1C05; } .vres i { font-style: normal; font-size: clamp(50px, 7vw, 110px); } .vres b { font-size: clamp(40px, 6vw, 90px); }
 @media (max-width: 700px) { .tv-kinds { grid-template-columns: repeat(2, 1fr); } .over-nums { grid-template-columns: repeat(2, 1fr); } }
+
+/* 교실 화면에 뜨는 창(투표 동수 등): 바탕이 종이색이라 글씨는 진하게, 멀리서도 읽히게 크게 (전에는 흰 글씨가 그대로 물려 안 보였다) */
+.sheet { color: var(--ink); }
+body.tv .sheet { width: min(900px, 60vw); padding: clamp(22px, 2vw, 40px); font-size: clamp(18px, 1.5vw, 30px); }
+body.tv .sheet .sh-title { font-size: 1.6em; } body.tv .sheet .sh-sub { font-size: 1em; margin: .4em 0 1em; } body.tv .sheet .btn { font-size: 1.1em; min-height: 2.6em; padding: 0 1.4em; }

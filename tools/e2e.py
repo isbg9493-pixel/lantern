@@ -83,6 +83,20 @@ with sync_playwright() as p:
         talk_through(s); s.wait_for_timeout(500)
         if s.locator('.sheet [data-close]').count(): s.locator('.sheet [data-close]').first.click()
         s.wait_for_timeout(400)
+        # 키보드 조작: Space 말 걸기 · W 걷기 · M 지도 ↔ 마을
+        s.wait_for_timeout(400); s.keyboard.press(' '); s.wait_for_timeout(900)
+        ok('키보드: 가까운 사람 앞에서 Space → 말 걸기', s.locator('.sheet').count() == 1 or s.locator('.talk').count() == 1)
+        for _ in range(8):
+            if s.locator('.talk').count(): s.keyboard.press('Enter'); s.wait_for_timeout(200)
+        s.wait_for_timeout(300)
+        ok('키보드: Enter 로 대화를 넘긴다', s.locator('.talk').count() == 0)
+        if s.locator('.sheet').count(): s.keyboard.press('Escape'); s.wait_for_timeout(500)
+        ok('키보드: Esc 로 창을 닫는다', s.locator('.sheet').count() == 0)
+        z0 = s.evaluate('__A.V.info().P'); s.keyboard.down('s'); s.wait_for_timeout(2500); s.keyboard.up('s'); z1 = s.evaluate('__A.V.info().P')
+        ok('키보드: S 를 누르고 있으면 걷는다', abs(z1['x'] - z0['x']) + abs(z1['z'] - z0['z']) > 0.5)
+        s.keyboard.press('m'); s.wait_for_timeout(500); ok('키보드: M → 지도', s.evaluate('document.body.dataset.view') == 'map')
+        s.keyboard.press('m'); s.wait_for_timeout(900); ok('키보드: M → 다시 마을', s.evaluate('document.body.dataset.view') == 'town')
+        ok('키보드 안내가 보인다', s.locator('#keyHint').is_visible())
 
         print('④ 교사·교실 화면: 1일째')
         d.bring_to_front(); d.click('#dSim'); d.wait_for_timeout(1500)
@@ -145,7 +159,9 @@ with sync_playwright() as p:
         ok('문이 열렸다', d.evaluate('(async()=>{const {S}=await import("./js/sync.js");return !!S.cfg.gateOpen && !!S.res.gateDate})()'))
         tv.bring_to_front(); tv.reload(); tv.wait_for_timeout(3000); shot(tv, '20-tv-lit')
         ok('교실 화면: 투표 결과 단추', tv.locator('#btnVote').is_visible())
-        tv.click('#btnVote'); tv.wait_for_timeout(1600); shot(tv, '21-tv-vote'); ok('투표 결과 판', tv.locator('.vres').count() == 1)
+        tv.click('#btnVote'); tv.wait_for_timeout(900)
+        if tv.locator('.sheet [data-w]').count(): shot(tv, '21-tv-tie'); tv.locator('.sheet [data-w]').first.click()      # 가짜 반 투표가 동수면 선생님이 고른다
+        tv.wait_for_timeout(1600); shot(tv, '21-tv-vote'); ok('투표 결과 판', tv.locator('.vres').count() == 1)
         if tv.locator('.sheet [data-w]').count(): tv.locator('.sheet [data-w]').first.click(); tv.wait_for_timeout(1200)
         tv.locator('.over .btn').click(); tv.wait_for_timeout(500)
         s.bring_to_front(); s.reload(); s.wait_for_timeout(2600); shot(s, '22-student-after')

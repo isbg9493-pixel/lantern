@@ -33,7 +33,8 @@ export function sheet(html, opt) {
   const close = (v) => { if (closed) return; closed = true; back.classList.remove('show'); setTimeout(() => back.remove(), 180); if (opt.onClose) opt.onClose(v); };
   back.addEventListener('pointerdown', (e) => { if (e.target === back && !opt.lock) close(); });
   el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => close()));
-  document.body.appendChild(back);
+  back.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !opt.lock) { e.stopPropagation(); close(); } });      // 키보드: Esc 로 닫기
+  document.body.appendChild(back); el.tabIndex = -1; if (!el.querySelector('input, textarea')) el.focus({ preventScroll: true });
   requestAnimationFrame(() => back.classList.add('show'));
   return { el, close };
 }

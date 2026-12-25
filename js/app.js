@@ -188,7 +188,24 @@ function bindMain() {
   $('pill').addEventListener('click', () => { SFX.tap(); gaugeSheet(); });
   $('fuel').addEventListener('click', () => { SFX.tap(); fuelSheet(); });
   $('talkBtn').addEventListener('click', () => { if (A.near) onTalk(A.near); });
-  bindJoy();
+  bindJoy(); bindKeys();
+}
+/* ---------- 키보드 (컴퓨터·키보드 붙인 패드) ----------
+   마을: WASD·방향키 걷기, Q·E 둘러보기, Shift 달리기, Space·Enter 말 걸기 (걷기·말 걸기는 village.js 가 받는다)
+   여기서는 화면을 바꾸는 키만: M 지도 ↔ 마을, T 오늘 할 일, 지도에서 Enter·Space 들어가기. 글을 쓰는 중이거나 창이 떠 있으면 아무것도 안 한다 */
+const uiBusy = () => A.talking || !!document.querySelector('.sheet-back, .talk, .cut');
+function bindKeys() {
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.body.classList.add('kbd');
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#top button, #dock button, #talkBtn'); if (b) b.blur(); });      // 누른 단추에 초점이 남으면 Space 가 그 단추를 또 누른다
+  window.addEventListener('keydown', (e) => {
+    if ($('main').hidden || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target || {}).tagName || '') || uiBusy()) return;
+    const k = e.key.toLowerCase();
+    if (k === 'm') { SFX.tap(); if (A.view === 'map') showTown(); else showMap(); }
+    else if (k === 't') { SFX.tap(); todoSheet(); }
+    else if ((k === 'enter' || k === ' ') && A.view === 'map') { e.preventDefault(); SFX.tap(); showTown(); }
+    else return;
+    document.body.classList.add('kbd');
+  });
 }
 function showMap() {
   A.view = 'map'; store.set('view', 'map'); if (A.V) A.V.stop();
@@ -200,7 +217,7 @@ async function showTown() {
     try {
       A.VM = A.VM || await import('./village.js');
       if (!A.VM.webglOK()) throw new Error('no webgl');
-      if (!A.V) A.V = A.VM.createVillage($('gl'), A.stage, { ch: A.me.ch, onTalk, onNear: (k) => { A.near = k; paintNear(); } });
+      if (!A.V) A.V = A.VM.createVillage($('gl'), A.stage, { ch: A.me.ch, onTalk, onNear: (k) => { A.near = k; paintNear(); }, busy: uiBusy, onKey: () => document.body.classList.add('kbd') });
       A.V.start();
     } catch (e) { console.warn('[3D] 간단 보기로 바꿉니다', e); A.simple = true; document.body.dataset.view = 'list'; }
   }
@@ -225,10 +242,7 @@ function paint() {
   if (A.view === 'map') {
     const litMap = {}; Object.keys(A.hist || {}).forEach((se) => Object.keys(A.hist[se] || {}).forEach((st) => { if ((A.hist[se][st] || {}).lit) litMap[st] = true; }));
     if (lit) litMap[A.cfg.stage] = true;
-    drawMap($('mapv'), { world: WORLD, open: A.cfg.stage, lit: litMap, p: lit ? 1 : g.p }, () => { SFX.tap(); showTown(); });
-    // 지도 아래 마을 카드: 그림 + 이름 + [들어가기] (지도 위 작은 동그라미보다 누르기 쉽다)
-    $('mapCap').innerHTML = '<button class="stage-card" id="stageCard"><span class="sc-art">' + bgArt(bgOf(A.cfg.stage, true), lit ? 1 : Math.max(0.25, g.p)) + '</span><span class="sc-txt"><b>' + esc(A.stage.name) + '</b><small>' + (lit ? '등불이 다시 켜졌어요' : '덕목: ' + esc(A.stage.virtue) + ' · 불씨 ' + g.total + ' / ' + g.target) + '</small></span><i>들어가기 ›</i></button>';
-    $('stageCard').addEventListener('click', () => { SFX.tap(); showTown(); });
+    drawMap($('mapv'), { world: WORLD, open: A.cfg.stage, lit: litMap, p: lit ? 1 : g.p, sub: lit ? '등불이 다시 켜졌어요' : '불씨 ' + g.total + ' / ' + g.target }, () => { SFX.tap(); showTown(); });
   }
   // 마을 3D
   const marks = npcMarks();
@@ -259,7 +273,7 @@ function paintList(marks, g, d, inf) {
   let html = '<div class="l-art">' + bgArt(bgOf(A.cfg.stage), A.cfg.lit ? 1 : g.p) + '</div><div class="l-body"><h2>' + esc(st.name) + (d ? ' · ' + esc(d.title) : '') + '</h2>';
   html += '<p class="l-sub">' + (A.cfg.lit ? '등불이 다시 켜졌어요.' : inf.live ? '만나고 싶은 사람을 눌러요.' : inf.idx === 0 ? dayLabel(A.cfg.start) + '에 시작해요.' : '오늘은 쉬는 날이에요. 둘러볼 수 있어요.') + '</p><div class="p-list">';
   html += row('lantern', '🏮', '광장 등불', '불씨 ' + g.total + ' / ' + g.target, false);
-  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if (!n.pos) return; html += row(k, avatar(k, { sleep: k === 'dasom' && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
+  Object.keys(st.npcs).forEach((k) => { const n = st.npcs[k]; if (!n.pos && !n.on) return; html += row(k, avatar(k, { sleep: k === 'dasom' && !A.cfg.lit }), n.name, n.job, !!marks[k]); });
   if (inf.idx >= (A.cfg.gateDay || 99)) html += row('gate', '🚪', '모두의 문', A.cfg.gateOpen ? '문이 열렸어요' : '손자국이 가득한 돌문', false);
   html += '</div></div>';
   const el = $('listv'); el.innerHTML = html;

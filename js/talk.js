@@ -35,7 +35,7 @@ export function play(lines, stage, vars, opt) {
     box.querySelector('.talk-card').addEventListener('click', next);
     box.querySelector('.talk-skip').addEventListener('click', (e) => { e.stopPropagation(); end(); });
     box.tabIndex = -1;
-    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); next(); } else if (e.key === 'Escape') end(); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); next(); } else if (e.key === 'Escape') { e.stopPropagation(); end(); } });      // 키보드: Space·Enter 다음, Esc 건너뛰기 (마을까지 올라가 다시 말을 걸지 않게 막는다)
     document.body.appendChild(box); box.focus();
     i = 0; show();
   });
@@ -56,7 +56,8 @@ export function cutscene(frames, vars) {
     };
     nx.addEventListener('click', () => { SFX.tap(); i++; if (i >= frames.length) end(); else show(); });
     box.querySelector('.cut-skip').addEventListener('click', end);
-    document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('show'));
+    box.tabIndex = -1; box.addEventListener('keydown', (e) => { if (e.target.tagName === 'BUTTON') return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); nx.click(); } });
+    document.body.appendChild(box); requestAnimationFrame(() => box.classList.add('show')); box.focus();
     show();
   });
 }

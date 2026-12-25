@@ -18,10 +18,11 @@
 | `js/hub.js` | 체크보드 연결. **진짜 모드** = `wonri-engine/v1/bank-client.js`(공용 로그인·MKL 적립) + 같은 앱(mkl-hub)의 DB / **데모 모드**(`?demo=1`) = `demo-db.js`. 화면 코드는 SDK 대신 `HUB` 만 쓴다 |
 | `js/calc.js` | 불씨·등불 계산(화면 없음, node 시험). 체크보드 `common.js` 의 `studentDay`·`offDay`·`absentOn` 을 받아 쓴다 → 모둠 점수와 같은 계산 |
 | `js/sync.js` | 정산: 교사 기기(교실·교사 화면·데모 조종판)가 기록을 듣고 `calc.compute` → `lantern/pub` 에 올린다. 스테이지 시작·마무리도 여기 |
-| `js/village.js` + `js/chara.js` | 마을 3D(three.js 0.160, `vendor/`). Firebase 를 모른다. `chara.js` 는 와글와글·우리 마을의 꼬마 캐릭터(번호판만 숨김) |
+| `js/village.js` + `js/chara.js` | 마을 3D(three.js 0.160, `vendor/`). Firebase 를 모른다. `chara.js` 는 와글와글·우리 마을의 꼬마 캐릭터(번호판만 숨김). **2026-12-25 리모델링**: 3월 배경 그림을 3D 로 옮김 — 높낮이 있는 땅(`gy`)·돌 축대와 계단·돌 광장(캔버스 그림 한 장)·처마 들린 기와지붕·돌담·냇물과 나무다리·먼 산·노을 하늘·잊음안개. 움직이지 않는 것은 재질별 한 덩어리(`makeBatch` → `B.box`…)로 합쳐 그린다. 건물·사람·꾸밈 자리는 스테이지 파일의 `places`·`npcs`(on·l)·`layout` |
+| `tools/village.html` | 마을 3D 만 띄워 보는 쪽(개발용): `?p=0.5&lit=1&gate=1&tv=1&cam=x,y,z,tx,ty,tz`(위에서 보기 `cam=0,78,6,0,0,-2`). 새 마을 배치·충돌을 눈으로 본다 |
 | `js/map2d.js` · `js/art.js` · `js/talk.js` · `js/ui.js` | 세계 지도(SVG) · 얼굴 그림·작은 장면(SVG) + 배경 그림 틀 `paint(url, p)` · 대화/컷신 재생기 · 창·알림·효과음 |
 | `assets/bg/mMM.webp` (+ `_s` 작은 것) | **열두 마을 배경 그림**(선생님이 2026-12-25 에 준 12장, 달 번호. 원본 PNG 2MB → webp 0.1MB). `stages/index.js` 의 `bgOf(id)` 로 찾는다. 오프닝·점등 컷신 · 교실 화면 · 간단 보기 · 지도 마을 카드 · 로그인에 쓰고, 등불 밝기 `--p` 에 따라 밤 → 원래 색(`.bgp`, app.css) |
-| `assets/map/world.webp` | **전체 지도 그림**(선생님이 준 세로 864×1152). `map2d.js` 가 바탕으로 깔고 마을 자리(`stages/index.js` x·y, 0~1)에 등불 단추·잊음안개를 얹는다. 그림을 바꾸면 자리 값도 다시 맞춘다 |
+| `assets/map/sea.webp` · `iMM.webp` | **세계 지도 재료**(2026-12-25 새로 지음 — 선생님 전체 지도를 그대로 깔지 않고 재료로 써서 가로 16:10 게임 지도로 다시 짰다). `sea` = 전체 지도의 색을 번지게 한 바탕 + 마을 자리 빛깔, `iMM` = 월별 배경을 구름 모양으로 오린 마을 섬. `python3 -I tools/build-map.py .` 로 다시 만든다(원본 `tools/src/world-ref.webp`, 마을 자리는 `stages/index.js` 에서 읽음 → **자리를 바꾸면 다시 돌린다**). `map2d.js` 가 이음길(켠 곳까지 금빛)·상태(lit 켬 · can 열림 · fog 안개)를 얹는다 |
 | `js/demo-db.js` | 데모용 가짜 저장소(localStorage + BroadcastChannel) + 가짜 반 만들기 + 가짜 학생 활동 `simulate` |
 | `stages/s01.js` · `stages/index.js` | **스테이지 = 데이터**. 마을 사람·건물·대사·퀘스트·컷신 / 열두 마을 목록(지도 좌표) |
 | `vendor/cc-common.js` | 체크보드 `js/common.js` 사본 — `../classcheck/js/common.js` 를 못 받을 때만 쓴다(다른 선생님 계정 등) |
@@ -74,7 +75,7 @@ lantern/hist/{season}/{stage}  {lit, total, target, vote, a, b, n, at}  다음 �
 ## 5. 고칠 때 지킬 것
 
 - 코드 응답은 전체 파일로, 주석은 한국어로 "무엇을, 왜". 화면 글은 존댓말·5학년이 읽을 수 있게. 대사는 두 줄·한 줄 26자까지(시험이 검사).
-- **새 스테이지 = `stages/sNN.js` + `stages/index.js` 한 줄.** 퀘스트 종류(type)를 새로 만들 때만 `app.js` 의 `FORMS` 에 더한다.
+- **새 스테이지 = `stages/sNN.js` + `stages/index.js` 한 줄.** 마을마다 `places`(건물 자리·방향·축대 높이)·`layout`(언덕·돌담·나무·초롱·팻말)을 다르게 놓는다 — 똑같은 배치를 복사하지 않는다(`tools/village.html` 로 위에서 보고 맞춘다). 퀘스트 종류(type)를 새로 만들 때만 `app.js` 의 `FORMS` 에 더한다.
 - 새 경로·규칙을 만들면: 체크보드 `database.rules.json`(+ `_rv`·`T.RULES_VER` 같이 올리기) → `rules.lantern.json` 사본 → `tools/test.cjs` ③ → 선생님께 **규칙 게시**를 알린다.
 - 사용자 글을 `innerHTML` 에 넣을 때는 반드시 `esc`·`nl2br`. 브라우저 기본 `confirm`·`prompt` 는 쓰지 않는다(`ask`·`input`).
 - 글을 읽고 쓰는 곳은 2D 창. 3D 위에는 이름표만.
@@ -90,6 +91,7 @@ lantern/hist/{season}/{stage}  {lit, total, target, vote, a, b, n, at}  다음 �
 ## 6. 디자인
 
 해 질 녘 한옥 마을과 등불 — **기준은 `assets/bg/` 의 배경 그림**이다. 3D 마을(`village.js`)도 그 그림을 따라 기와지붕 한옥·돌 화톳불 위 큰 등불·깃대·벚나무·길가 초롱으로 빚었다(새 마을의 3D 를 만들 때도 그 달 그림을 먼저 본다).
+조작: 패드는 화면 조이스틱(끌기 = 둘러보기, 톡 = 그리로 걷기), 컴퓨터는 키보드 — **WASD·방향키 걷기 · Q E 둘러보기 · Shift 달리기 · Space·Enter 말 걸기/대화 넘기기 · M 지도 ↔ 마을 · T 오늘 할 일 · Esc 닫기**(마우스 기기는 조이스틱 대신 아래 키 안내 띠 `#keyHint`, 패드도 키보드를 한 번 누르면 안내가 뜬다 — `body.kbd`). 글 쓰는 중·창이 떠 있을 때는 키가 걷기로 안 먹는다(`uiBusy`).
 교실 화면은 배경 그림이 기본이고 주소에 `?3d=1` 을 붙이면 마을 3D 가 돈다. 밤하늘 `#1B2A4A` · 등불 `#F2A93B` · 민트 `#5BB8A6` · 종이 `#FBF7EE` · 글씨 `#22262E`.
 진한 색은 지도·마을 배경에만, 글을 읽고 쓰는 넓은 면은 종이색. 본문 17px 이상(대화 20px), 누르는 곳 44px 이상, 흰 글씨 대비 4.5:1 이상, 확대 막지 않기, `prefers-reduced-motion` 따르기.
 교실 화면 글씨는 `clamp()`. 아이패드 가로 기준 → 560px 아래 휴대폰 배치(아래 단추 세로, 조이스틱 작게) → 전자칠판·느린 기기는 간단 보기.

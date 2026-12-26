@@ -139,14 +139,23 @@ const vars = () => ({ n: (A.pub || {}).n || HUB.roster.length, name: HUB.name })
 const areas = () => (A.stage || {}).areas || {};
 const areaName = (id) => (id === 'town' ? A.stage.name : (areas()[id] || {}).name || '');
 /** 그 장소로 가는 길이 열렸는가: 반 등불이 need 만큼 찼거나(한 번 가 본 곳은 계속), 뒷산은 문이 나타나는 날부터 */
+/** 데모에서는 모든 장소·다리·다른 마을을 열어 두고 구경한다(조종판에서 끌 수 있다. 시험은 __LT_LOCK 으로 잠근 채 돈다) */
+const openAll = () => { try { return HUB.demo && !window.__LT_LOCK && localStorage.getItem('lt_demo_open') !== '0'; } catch (e) { return false; } };
+/** 데모: 지도에서 다른 마을을 누르면 그 마을 데모로 바꾼다(데모 기록은 처음부터) */
+async function switchDemo(id) {
+  const w = WORLD.find((x) => x.id === id); if (!w || !w.file || !HUB.demo) return;
+  if (!(await ask(w.name + ' 데모로 바꿀까요?\n데모 기록이 처음부터 다시 시작돼요.', '바꾸기'))) return;
+  const SY = await import('./sync.js'); await SY.startStage({ stageId: id, start: HUB.today(), days: 5, target: 300 }); location.reload();
+}
 function areaOpen(id) {
   if (id === 'town') return true; const a = areas()[id]; if (!a || !A.cfg) return false;
+  if (openAll()) return true;
   if (A.cfg.lit || seen('w' + id)) return true;
   if (a.final) return info().idx >= (A.cfg.gateDay || 99) || !!A.cfg.gateOpen;      // 마지막 장소(모두의 문)는 문이 나타나는 날부터
   return gauge().p >= (a.need || 0);
 }
 /** 끊어진 다리가 놓였는가(스테이지에 bridge 가 있을 때): 반 등불이 need 만큼 찼거나, 한 번 놓인 뒤 */
-const bridgeOn = () => { const b = (A.stage || {}).bridge; return !b || !!(A.cfg && A.cfg.lit) || seen('brg') || gauge().p >= b.need; };
+const bridgeOn = () => { const b = (A.stage || {}).bridge; return !b || openAll() || !!(A.cfg && A.cfg.lit) || seen('brg') || gauge().p >= b.need; };
 const GQ = () => qdef(R('group')) || {};                       // 모둠 퀘스트(석등·다리 등…)
 const thing = (q) => (q && q.thing) || '석등';                 // 모둠이 맡는 것의 이름
 const foundN = (q) => (q.finds || []).filter((f) => seen(f)).length;
@@ -184,12 +193,15 @@ async function route() {
   } finally { routing = false; if (again) { again = false; changed(); } }
 }
 /** 컷신 장면 가운데 마을이 나오는 것(arrive·village)은 이 마을의 배경 그림으로 바꾼다 — arrive 는 아직 불이 꺼진 저녁 */
-/** 컷신 그림 고르기: 오프닝은 선생님 그림으로 — 대륙 = 전체 지도 그림을 아래에서 위로 훑기(+ 제목), 안개 = 마을 세 곳이 빛을 잃음, 불씨 = 광장 화톳불로 다가감, 도착 = 시작 마을 */
+/** 컷신 그림 고르기. 오프닝의 앞부분(대륙·안개·불씨)은 대륙 지도 위를 카메라가 움직이는 한 장면으로 이어진다(worldcut.js):
+ *  대륙 = 시작 마을에서 이음길을 따라 이음의 문까지 오르기(+ 제목) → 안개 = 위에서부터 등불이 꺼지며 내려오기 → 불씨 = 남은 한 곳으로 다가가기 → 도착 = 그 마을 그림.
+ *  road = 다음 액트의 오프닝: 앞 마을에서 이 마을로 길이 이어진다. */
 const withBg = (frames) => frames.map((f) => {
-  const bg = bgOf(A.cfg.stage);
-  if (f.art === 'continent') return Object.assign({}, f, { img: 'assets/intro/world.webp', fx: 'pan', title: '열두 등불', sub: '다온 대륙의 열두 달 이음길' });
-  if (f.art === 'fog') return Object.assign({}, f, { imgs: [bgOf('s07'), bgOf('s10'), bgOf('s04')], fx: 'dim' });
-  if (f.art === 'ember') return Object.assign({}, f, { bg, o: { p: 0.24 }, fx: 'zoom', glow: [52, 62] });
+  const bg = bgOf(A.cfg.stage), at = Math.max(0, WORLD.findIndex((w) => w.id === A.cfg.stage)), wf = (mode, more) => Object.assign({}, f, { world: { mode, W: WORLD, at } }, more || {});
+  if (f.art === 'continent') return wf('tour', { title: '열두 등불', sub: '다온 대륙의 열두 달 이음길' });
+  if (f.art === 'fog') return wf('fog');
+  if (f.art === 'ember') return wf('ember');
+  if (f.art === 'road') return wf('road');
   if (f.art === 'arrive') return Object.assign({}, f, { bg, o: { p: 0.55 }, fx: 'out' });
   if (f.art === 'village') return Object.assign({}, f, { bg, fx: 'out' });
   return f;
@@ -287,7 +299,7 @@ function paint() {
   if (A.view === 'map') {
     const litMap = {}; Object.keys(A.hist || {}).forEach((se) => Object.keys(A.hist[se] || {}).forEach((st) => { if ((A.hist[se][st] || {}).lit) litMap[st] = true; }));
     if (lit) litMap[A.cfg.stage] = true;
-    drawMap($('mapv'), { world: WORLD, open: A.cfg.stage, lit: litMap, p: lit ? 1 : g.p, sub: lit ? '등불이 다시 켜졌어요' : '불씨 ' + g.total + ' / ' + g.target }, () => { SFX.tap(); showTown(); });
+    drawMap($('mapv'), { world: WORLD, open: A.cfg.stage, lit: litMap, p: lit ? 1 : g.p, sub: lit ? '등불이 다시 켜졌어요' : '불씨 ' + g.total + ' / ' + g.target, all: openAll() }, (id) => { SFX.tap(); if (id && id !== A.cfg.stage) switchDemo(id); else showTown(); });
   }
   // 마을 3D
   const marks = npcMarks();
@@ -296,7 +308,7 @@ function paint() {
     const pl = (A.pub || {}).pillars, mx = pl ? Math.max(1, ...[1, 2, 3, 4].map((i) => (pl.best || {})[i] || 0)) : 1;
     const ex = { town: true }, found = {}; Object.keys(areas()).forEach((id) => { ex[id] = areaOpen(id); (((areas()[id].layout || {}).finds) || []).forEach((f) => { if (seen(f.id)) found[f.id] = true; }); });
     const gp = myGroup(), lamps = Math.min(4, Math.floor((gp[0] / gp[1]) * 4 + 0.001));      // 옛 등불지기 터: 우리 모둠이 세운 만큼 석등이 켜진다
-    A.V.setState({ marks, gate: inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, exits: ex, found, bridge: bridgeOn(),
+    A.V.setState({ marks, gate: openAll() || inf.idx >= (A.cfg.gateDay || 99), gateOpen: !!A.cfg.gateOpen, lit, exits: ex, found, bridge: bridgeOn(),
       pillars: A.area === 'ruin' ? [0, 1, 2, 3].map((i) => (i < lamps ? 1 : 0)) : [1, 2, 3, 4].map((i) => (pl ? ((pl.best || {})[i] || 0) / mx : 0) * (inf.idx >= 2 ? 1 : 0)) });
   }
   if (A.view === 'town' && A.simple) paintList(marks, g, d, inf);

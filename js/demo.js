@@ -6,6 +6,7 @@
 if (location.search.indexOf('demo=1') < 0) location.replace('demo.html?demo=1&as=t');
 import { HUB, initHub } from './hub.js';
 import { $, esc, toast, dayLabel, FUEL } from './ui.js';
+import { WORLD } from '../stages/index.js';
 import { S, startSync, loaded, today, startStage, setCfg, recompute, ceremony } from './sync.js';
 
 const el = $('app'); let busy = false, me = 's03';
@@ -13,6 +14,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 boot();
 async function boot() { if (location.search.indexOf('demo=1') < 0) return; await initHub(); startSync(render); }
 
+/** 구경용: 모든 장소·다리·다른 마을을 열어 둔다(학생 화면 app.js 의 openAll 과 같은 열쇠) */
+const openAll = () => { try { return localStorage.getItem('lt_demo_open') !== '0'; } catch (e) { return true; } };
 function render() {
   if (!loaded()) return;
   const c = S.cfg, inf = today(), r = S.res || { total: 0, kind: {}, days: {} }, ce = ceremony();
@@ -24,12 +27,15 @@ function render() {
       : '<p class="muted">아직 마을을 열지 않았어요.</p>') + '</div>' +
     '<div class="card"><h2>조종</h2><div class="row" style="flex-wrap:wrap">' +
     (c ? '<button class="btn primary" id="dSim">🧒 가짜 친구들 오늘 활동시키기</button><button class="btn ghost" id="dNext">🌙 다음 날로</button><button class="btn ghost" id="dAll">⏩ 남은 날 한꺼번에 돌리기</button>' : '<button class="btn primary" id="dStart">🏮 시작 마을 열기 (5일)</button>') +
-    '<button class="btn danger" id="dReset">처음부터</button></div><p class="small muted" style="margin-top:10px">가짜 친구들: 꾸준히 하는 6명 · 보통 8명 · 가끔 하는 4명. 아래에서 고른 학생은 직접 해 볼 수 있게 가만히 둡니다.</p></div>' +
+    '<button class="btn ghost" id="dOpen">' + (openAll() ? '🔓 모든 장소 열어 둠 (구경용)' : '🔒 장소는 등불이 차야 열림 (진짜처럼)') + '</button>' +
+    '<button class="btn danger" id="dReset">처음부터</button></div><div class="row" style="flex-wrap:wrap;margin-top:10px"><span class="small muted">마을 바꾸기(기록은 처음부터):</span>' + WORLD.filter((w) => w.file).map((w) => '<button class="btn ghost sm" data-st="' + w.id + '">' + (c && c.stage === w.id ? '✔ ' : '') + w.month + '월 ' + esc(w.name) + '</button>').join('') + '</div><p class="small muted" style="margin-top:10px">가짜 친구들: 꾸준히 하는 6명 · 보통 8명 · 가끔 하는 4명. 아래에서 고른 학생은 직접 해 볼 수 있게 가만히 둡니다.</p></div>' +
     '<div class="card"><h2>화면 열기 <small>새 탭</small></h2><div class="form-row"><label>내가 해 볼 학생<select id="dMe">' + who + '</select></label><a class="btn primary" id="dStu" target="_blank" rel="noopener" href="index.html?demo=1&as=' + me + '">🧒 학생 화면</a><a class="btn ghost" target="_blank" rel="noopener" href="tv.html?demo=1&as=t">📺 교실 화면</a><a class="btn ghost" target="_blank" rel="noopener" href="teacher.html?demo=1&as=t">🧑‍🏫 교사 화면</a></div></div>';
   const on = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', () => { if (!busy) fn(); }); };
   $('dMe').addEventListener('change', (e) => { me = e.target.value; $('dStu').href = 'index.html?demo=1&as=' + me; });
   on('dStart', async () => { const sid = new URLSearchParams(location.search).get('stage') || 's01';      // demo.html?demo=1&stage=s02 → 그 액트로 시작
     await startStage({ stageId: sid, start: HUB.today(), days: 5, target: 300 }); toast('마을이 열렸어요. 학생 화면을 열어 보세요.'); });
+  on('dOpen', () => { try { localStorage.setItem('lt_demo_open', openAll() ? '0' : '1'); } catch (e) {} toast(openAll() ? '모든 장소를 열어 두었어요. 학생 화면을 새로 고쳐 주세요.' : '진짜처럼 잠갔어요. 학생 화면을 새로 고쳐 주세요.'); render(); });
+  el.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', async () => { if (busy) return; await startStage({ stageId: b.dataset.st, start: HUB.today(), days: 5, target: 300 }); toast('마을을 바꿨어요. 학생 화면을 새로 고쳐 주세요.'); }));
   on('dSim', simToday); on('dNext', nextDay); on('dAll', runAll);
   on('dReset', async () => { HUB.db.reset(); await wait(100); location.reload(); });
 }

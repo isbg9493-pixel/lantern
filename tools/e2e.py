@@ -22,7 +22,7 @@ with sync_playwright() as p:
     br = p.chromium.launch(executable_path=chrome, args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'])
     ctx = br.new_context(viewport={'width': 1180, 'height': 820})
     ctx.route('**/cdn.jsdelivr.net/**', lambda r: r.abort())
-    ctx.add_init_script('window.__LT_AUTO = true; try { localStorage.setItem("lt_mute", "true"); } catch (e) {}')   # 확인 창은 늘 '예', 글자는 한 번에, 소리 끔
+    ctx.add_init_script('window.__LT_AUTO = true; window.__LT_LOCK = true; try { localStorage.setItem("lt_mute", "true"); } catch (e) {}')   # 확인 창은 늘 '예', 글자는 한 번에, 소리 끔
     def page(url, w=1180, h=820):
         pg = ctx.new_page(); pg.set_viewport_size({'width': w, 'height': h})
         pg.on('pageerror', lambda e: errs.append('PAGEERR ' + url + ' ' + str(e)))
@@ -96,7 +96,8 @@ with sync_playwright() as p:
     if os.environ.get('ACT2'):      # 액트 2(새싹 숲)만 빨리 보기: 숲 마을·건너편 사람·다리·장소 4곳이 뜨고 퀘스트 창이 열리는지
         d = page('demo.html?demo=1&as=t&stage=s02'); d.click('#dReset'); d.wait_for_timeout(900); d.click('#dStart'); d.wait_for_timeout(900)
         s = page('index.html?demo=1&as=s03'); s.wait_for_timeout(1500); s.locator('.ch-btn').nth(4).click(); s.click('#chOk'); s.wait_for_timeout(900)
-        shot(s, '60-act2-opening'); ok('액트 2 오프닝', s.locator('.cut').count() == 1)
+        s.wait_for_timeout(2500); shot(s, '60-act2-opening'); ok('액트 2 오프닝', s.locator('.cut').count() == 1)
+        ok('오프닝: 앞 마을에서 이 마을로 길이 이어진다(대륙 장면)', s.locator('.cw.m-road .cw-node').count() == 12 and s.locator('.cw .rd.draw').count() == 1)
         for _ in range(4): s.click('.cut-next'); s.wait_for_timeout(350)
         s.wait_for_timeout(900); shot(s, '61-act2-map'); ok('지도에서 새싹 숲이 열려 있다', s.locator('.mnode.can').count() == 1 and '새싹 숲' in s.locator('.mnode.can').inner_text())
         s.locator('.mnode.can').click(); s.wait_for_timeout(3500)
@@ -104,6 +105,11 @@ with sync_playwright() as p:
             talk_through(s); s.wait_for_timeout(300)
         ok('숲 마을 3D 가 뜬다', s.evaluate('!!__A.V && __A.cfg.stage == "s02"')); shot(s, '62-act2-town')
         s.click('#btnTodo'); s.wait_for_timeout(400); ok('1장 할 일: 불씨 당번 + 나의 다른 점', s.locator('.q-card').count() == 2); shot(s, '63-act2-todo'); s.keyboard.press('Escape'); s.wait_for_timeout(500)
+        # 데모 구경: 잠금을 풀면 모든 장소·다리가 열리고, 지도에서 다른 마을도 누를 수 있다
+        s.evaluate('window.__LT_LOCK = false'); s.click('#btnPlace'); s.wait_for_timeout(500)
+        ok('데모 구경: 장소가 모두 열려 있다', T(s, '.sheet').count('가기 ›') == 4 and '문이 나타나는 날' not in T(s, '.sheet')); shot(s, '63-act2-openall'); s.keyboard.press('Escape'); s.wait_for_timeout(300)
+        s.click('#btnMap'); s.wait_for_timeout(700); ok('데모 구경: 지도에서 다른 마을(시작 마을)도 누를 수 있다', s.locator('button.mnode.peek').count() == 1 and '시작 마을' in s.locator('button.mnode.peek').inner_text()); shot(s, '63-act2-peek')
+        s.evaluate('window.__LT_LOCK = true'); s.locator('.mnode.can').click(); s.wait_for_timeout(2500)
         def walk2(key, sel):
             s.evaluate('k=>__A.V.goTo(k)', key)
             for _ in range(200):
@@ -157,8 +163,10 @@ with sync_playwright() as p:
         ok('모습 고르기 창', s.locator('.ch-btn').count() == 12)
         ok('3D 얼굴 사진이 나온다', s.locator('.ch-btn img').count() == 12)
         shot(s, '01-char'); s.locator('.ch-btn').nth(4).click(); s.click('#chOk'); s.wait_for_timeout(700)
-        ok('오프닝 컷신', s.locator('.cut').count() == 1); shot(s, '02-opening')
-        for _ in range(4): s.click('.cut-next'); s.wait_for_timeout(350)
+        ok('오프닝 컷신', s.locator('.cut').count() == 1); s.wait_for_timeout(1500); shot(s, '02-opening')
+        ok('오프닝: 대륙 지도 위 열두 등이 켜져 있다', s.locator('.cw.m-tour .cw-node.on').count() == 12)
+        s.click('.cut-next'); s.wait_for_timeout(9500); ok('안개: 시작 마을 등만 남는다', s.locator('.cw.m-fog .cw-node.on').count() == 1); shot(s, '02-opening-fog'); s.click('.cut-next'); s.wait_for_timeout(1200); shot(s, '02-opening-ember')
+        for _ in range(2): s.click('.cut-next'); s.wait_for_timeout(350)
         s.wait_for_timeout(600)
         ok('세계 지도', s.locator('.map-svg').count() == 1 and s.locator('.mnode.can').count() == 1); shot(s, '03-map')
         s.locator('.mnode.can').click(); s.wait_for_timeout(2500)
@@ -332,7 +340,7 @@ with sync_playwright() as p:
         import datetime
         day, shift = datetime.date.today(), 0
         while day.weekday() >= 5 or (day.month, day.day) in ((12, 25), (1, 1), (3, 1), (5, 5), (6, 6), (8, 15), (10, 3), (10, 9)): day += datetime.timedelta(days=1); shift += 1
-        rc.add_init_script('window.__LT_AUTO = true; try { localStorage.setItem("lt_mute", "true"); } catch (e) {} (() => { const n = Date.now.bind(Date), off = %d * 86400e3; Date.now = () => n() + off; })();' % shift)
+        rc.add_init_script('window.__LT_AUTO = true; window.__LT_LOCK = true; try { localStorage.setItem("lt_mute", "true"); } catch (e) {} (() => { const n = Date.now.bind(Date), off = %d * 86400e3; Date.now = () => n() + off; })();' % shift)
         rc.route('**/cdn.jsdelivr.net/**', lambda r: r.abort())
         # SDK 주소만 가짜(tools/fakesdk/, 같은 주소라 모듈 import 가 된다)로 바꾼 config.js 를 준다 — hub.js·bank-client.js 는 진짜 그대로
         cfg_js = open(os.path.join(ROOT, 'js', 'config.js'), encoding='utf-8').read().replace("'https://www.gstatic.com/firebasejs/10.12.2/'", "'" + URL + "tools/fakesdk/'")

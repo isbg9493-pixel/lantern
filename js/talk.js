@@ -2,10 +2,12 @@
  * 열두 등불 — 대화·컷신 재생기
  *   play(lines, stage, vars)   아래 대화 창: 얼굴 + 이름 + 글(한 글자씩) → 눌러서 넘김 → 끝나면 풀리는 약속
  *   cutscene(frames)           화면 전체 그림 + 자막 → 눌러서 넘김 (frame.bg 가 있으면 마을 배경 그림, 없으면 art.js 의 SVG)
+ *                              frame.world = {mode, W, at} 이면 대륙 지도 위를 카메라가 움직인다(worldcut.js) — 이어지는 world 장면은 같은 지도를 그대로 쓴다
  * 글은 2D 패널에만 쓴다(3D 위에 띄우지 않는다). [건너뛰기]가 늘 있다.
  */
 import { h, esc, SFX } from './ui.js';
 import { avatar, scene, paint } from './art.js';
+import { makeWorld } from './worldcut.js';
 
 const fill = (t, vars) => String(t).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
 let busy = null;
@@ -46,17 +48,23 @@ export function cutscene(frames, vars) {
   return new Promise((done) => {
     const box = h('<div class="cut" role="dialog" aria-label="이야기"><div class="cut-art"></div><div class="cut-top"></div><div class="cut-cap"><p></p><div class="row between"><button class="btn cut-skip">건너뛰기</button><span class="cut-dots" aria-hidden="true"></span><button class="btn primary cut-next">다음</button></div></div></div>');
     const art = box.querySelector('.cut-art'), top = box.querySelector('.cut-top'), cap = box.querySelector('p'), dots = box.querySelector('.cut-dots'), nx = box.querySelector('.cut-next');
-    let i = 0;
-    const end = () => { box.classList.remove('show'); setTimeout(() => box.remove(), 250); done(); };
+    let i = 0, world = null;
+    const end = () => { if (world) world.stop(); box.classList.remove('show'); setTimeout(() => box.remove(), 250); done(); };
     const show = () => {
       const f = frames[i];
+      if (f.world) {      // 대륙 장면: 처음 한 번만 만들고, 다음 장면은 카메라만 옮긴다
+        if (!world) { art.className = 'cut-art'; world = makeWorld(art, f.world.W); void art.offsetWidth; art.classList.add('in'); }
+        world.go(f.world.mode, f.world.at);
+      } else {
+      if (world) { world.stop(); world = null; }
       // 그림: 세 폭(imgs) | 그림 한 장(img — 그대로) | 마을 배경(bg — 등불 밝기 p) | art.js 의 SVG
       art.innerHTML = f.imgs ? '<div class="cut-tri">' + f.imgs.map((u) => '<i><img src="' + u + '" alt=""></i>').join('') + '</div>' : f.img ? '<div class="cut-img"><img src="' + f.img + '" alt=""></div>' : f.bg ? paint(f.bg, f.o && f.o.p != null ? f.o.p : 1) : scene(f.art, f.o);
       art.className = 'cut-art' + (f.fx ? ' fx-' + f.fx : ''); if (f.glow) art.insertAdjacentHTML('beforeend', '<i class="cut-glow" style="left:' + f.glow[0] + '%;top:' + f.glow[1] + '%"></i>');
-      top.innerHTML = f.title ? '<b>' + esc(f.title) + '</b>' + (f.sub ? '<span>' + esc(f.sub) + '</span>' : '') : ''; top.className = 'cut-top' + (f.title ? ' on' : '');
+      void art.offsetWidth; art.classList.add('in');
+      }
+      top.innerHTML = f.title ? '<b>' + esc(f.title) + '</b>' + (f.sub ? '<span>' + esc(f.sub) + '</span>' : '') : ''; top.className = 'cut-top' + (f.title ? ' on' : '') + (f.world ? ' brief' : '');
       cap.innerHTML = esc(fill(f.t, vars)).split('\n').map((l, j) => '<span style="animation-delay:' + (0.25 + j * 0.45) + 's">' + l + '</span>').join('');
       dots.innerHTML = frames.map((x, j) => '<i class="' + (j === i ? 'on' : '') + '"></i>').join(''); nx.textContent = i === frames.length - 1 ? (frames[i].last || '시작하기') : '다음';
-      void art.offsetWidth; art.classList.add('in');
     };
     nx.addEventListener('click', () => { SFX.tap(); i++; if (i >= frames.length) end(); else show(); });
     box.querySelector('.cut-skip').addEventListener('click', end);
